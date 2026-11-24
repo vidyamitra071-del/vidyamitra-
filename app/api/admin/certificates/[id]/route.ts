@@ -1,5 +1,5 @@
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requestHasRole } from '@/lib/api-auth'
@@ -77,6 +77,16 @@ export async function PATCH(
     }
 
     const result = await db.transaction(async tx => {
+      // Set explicit Admin authorization context for the database trigger.
+      // These settings are transaction-local and cannot leak through the pool.
+      await tx.execute(
+        sql`SELECT set_config('vidyamitra.authorized_admin_id', ${admin.id}, true)`
+      )
+
+      await tx.execute(
+        sql`SELECT set_config('vidyamitra.certificate_operation', 'review', true)`
+      )
+
       const [updated] = await tx
         .update(tutorCertificates)
         .set({
@@ -102,6 +112,7 @@ export async function PATCH(
 
       if (!updated) return null
 
+      // Keep the audit record atomic with the certificate review.
       await tx.insert(adminAuditLog).values({
         id: crypto.randomUUID(),
         actorId: admin.id,
