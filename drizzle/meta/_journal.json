@@ -1,3 +1,4 @@
+
 {
   "version": "7",
   "dialect": "postgresql",
@@ -35,6 +36,27 @@
       "version": "7",
       "when": 1795499863000,
       "tag": "0004_private_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795512000000,
+      "tag": "0005_security_remediation",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795512001000,
+      "tag": "0006_certificate_size_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795512002000,
+      "tag": "0007_revoke_service_role_view",
       "breakpoints": true
     }
   ]
