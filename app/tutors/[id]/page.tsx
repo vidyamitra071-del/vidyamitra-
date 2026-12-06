@@ -11,6 +11,7 @@ import { TutorActions } from '@/components/tutors/tutor-actions'
 import { getActiveUser } from '@/lib/auth-server'
 import { db } from '@/lib/db'
 import { profiles, tutorAvailability, tutorCertificates, tutorFavorites, tutorProfiles, tutorSkills } from '@/lib/db/schema'
+import { publicTutorVisibilityConditions } from '@/lib/tutor-visibility'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: ProfileProps): Promise<Metada
   const [profile] = await db.select({ name: profiles.name, headline: tutorProfiles.headline })
     .from(tutorProfiles)
     .innerJoin(profiles, eq(profiles.id, tutorProfiles.userId))
-    .where(and(eq(tutorProfiles.userId, id), eq(tutorProfiles.profilePublished, true), eq(profiles.accountStatus, 'active')))
+    .where(and(eq(tutorProfiles.userId, id), ...publicTutorVisibilityConditions()))
     .limit(1)
   return { title: profile?.name ?? 'Tutor profile', description: profile?.headline ?? 'Meet a VidyaMitra tutor.' }
 }
@@ -38,13 +39,14 @@ export default async function TutorProfilePage({ params }: ProfileProps) {
     headline: tutorProfiles.headline,
     bio: tutorProfiles.bio,
     city: tutorProfiles.city,
+    profilePhotoPath: tutorProfiles.profilePhotoPath,
     yearsExperience: tutorProfiles.yearsExperience,
     hourlyFee: tutorProfiles.hourlyFee,
     demoFee: tutorProfiles.demoFee,
     timezone: tutorProfiles.timezone,
   }).from(tutorProfiles)
     .innerJoin(profiles, eq(profiles.id, tutorProfiles.userId))
-    .where(and(eq(tutorProfiles.userId, id), eq(tutorProfiles.profilePublished, true), eq(profiles.accountStatus, 'active')))
+    .where(and(eq(tutorProfiles.userId, id), ...publicTutorVisibilityConditions()))
     .limit(1)
   if (!tutor) notFound()
 
@@ -67,7 +69,11 @@ export default async function TutorProfilePage({ params }: ProfileProps) {
           <div className="tutor-profile-grid">
             <article className="tutor-profile-main">
               <header className="profile-hero-card">
-                <div className="profile-avatar-xl" aria-hidden="true">{initials}</div>
+                <div className="profile-avatar-xl" aria-hidden="true">
+                  {tutor.profilePhotoPath
+                    ? <img src={`/api/tutors/${encodeURIComponent(tutor.id)}/photo`} alt="" className="size-full rounded-full object-cover" />
+                    : initials}
+                </div>
                 <div className="profile-identity">
                   <p className="section-kicker">Your potential learning partner</p>
                   <h1>{tutor.name}</h1>
@@ -76,6 +82,7 @@ export default async function TutorProfilePage({ params }: ProfileProps) {
                     {tutor.city && <span><MapPin aria-hidden="true" />{tutor.city}</span>}
                     <span><BookOpen aria-hidden="true" />{tutor.yearsExperience} {tutor.yearsExperience === 1 ? 'year' : 'years'} teaching</span>
                     {certificates.length > 0 && <Badge variant="outline" className="verified-badge"><BadgeCheck data-icon="inline-start" aria-hidden="true" /> Credentials reviewed</Badge>}
+                    {skills.some((skill) => skill.category === 'academic') && certificates.length === 0 && <Badge variant="outline">Demo first · academic credentials not approved</Badge>}
                   </div>
                 </div>
               </header>

@@ -1,9 +1,14 @@
 
-import pkg from '@next/env'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import dotenv from 'dotenv'
 import { Client } from 'pg'
+import { assertStagingEnvironment } from './staging-config.mjs'
 
-const { loadEnvConfig } = pkg
-loadEnvConfig(process.cwd())
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const loaded = dotenv.config({ path: path.join(root, '.env.staging.local'), override: true })
+if (loaded.error) throw new Error('Unable to load .env.staging.local.')
+assertStagingEnvironment(process.env)
 
 const client = new Client({
   connectionString: process.env.DATABASE_URL,

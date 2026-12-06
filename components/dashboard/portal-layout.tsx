@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BookOpen, CalendarDays, Compass, FileCheck2, LayoutDashboard, MessageCircle, Settings, ShieldCheck, UsersRound } from 'lucide-react'
+import { BookOpen, CalendarDays, Compass, FileCheck2, LayoutDashboard, MessageCircle, Settings, ShieldCheck, UsersRound, UserRoundCog, ScrollText, Activity } from 'lucide-react'
 import { SignOutButton } from '@/components/dashboard/sign-out-button'
 import type { UserRole } from '@/lib/db/schema'
 
@@ -18,9 +18,13 @@ const navigation: Record<UserRole, { href: string; label: string; icon: typeof L
   ],
   admin: [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
+    { href: '/admin#tutor-verification', label: 'Tutor verification', icon: FileCheck2 },
+    { href: '/admin#accounts', label: 'Accounts', icon: UserRoundCog },
+    { href: '/admin#activity', label: 'Bookings & sessions', icon: Activity },
     { href: '/admin#certificates', label: 'Credentials', icon: ShieldCheck },
     { href: '/admin#reports', label: 'Reports', icon: MessageCircle },
     { href: '/admin#contact-settings', label: 'Contact settings', icon: Settings },
+    { href: '/admin#audit-history', label: 'Audit history', icon: ScrollText },
   ],
 }
 

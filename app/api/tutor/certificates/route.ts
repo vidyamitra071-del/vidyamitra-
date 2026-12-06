@@ -1,11 +1,13 @@
 
 import { randomUUID } from 'node:crypto'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { requestHasRole } from '@/lib/api-auth'
+import { hashTutorEmail } from '@/lib/auth/tutor-email-otp'
 import { db } from '@/lib/db'
-import { tutorCertificates } from '@/lib/db/schema'
+import { tutorCertificates, tutorEmailVerifications, tutorProfiles } from '@/lib/db/schema'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { fileMatchesMimeSignature, readLimitedRequestBody } from '@/lib/upload-validation'
 
 const maxFileSize = 4 * 1024 * 1024
 const maxRequestSize = 4.5 * 1024 * 1024
@@ -16,67 +18,6 @@ const allowedTypes = new Set([
   'image/png',
 ])
 
-function isExpectedFileType(bytes: Uint8Array, type: string) {
-  if (type === 'application/pdf') {
-    return new TextDecoder().decode(bytes.slice(0, 5)) === '%PDF-'
-  }
-
-  if (type === 'image/jpeg') {
-    return (
-      bytes[0] === 0xff &&
-      bytes[1] === 0xd8 &&
-      bytes[2] === 0xff
-    )
-  }
-
-  if (type === 'image/png') {
-    return bytes.slice(0, 8).join(',') === '137,80,78,71,13,10,26,10'
-  }
-
-  return false
-}
-
-async function readLimitedBody(request: Request) {
-  if (!request.body) {
-    return { ok: false as const, tooLarge: false }
-  }
-
-  const reader = request.body.getReader()
-  const chunks: Uint8Array[] = []
-  let totalBytes = 0
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-
-      if (done) break
-
-      totalBytes += value.byteLength
-
-      if (totalBytes > maxRequestSize) {
-        await reader.cancel().catch(() => {})
-        return { ok: false as const, tooLarge: true }
-      }
-
-      chunks.push(value)
-    }
-
-    const bytes = new Uint8Array(totalBytes)
-    let offset = 0
-
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset)
-      offset += chunk.byteLength
-    }
-
-    return { ok: true as const, bytes }
-  } catch {
-    return { ok: false as const, tooLarge: false }
-  } finally {
-    reader.releaseLock()
-  }
-}
-
 export async function POST(request: Request) {
   const currentUser = await requestHasRole(request, 'tutor')
 
@@ -85,6 +26,17 @@ export async function POST(request: Request) {
       { error: 'Sign in with a tutor account to continue.' },
       { status: 401 },
     )
+  }
+
+  const [verification] = await db.select({
+    emailHash: tutorEmailVerifications.emailHash,
+    challengeVerifiedAt: tutorEmailVerifications.verifiedAt,
+  }).from(tutorProfiles)
+    .leftJoin(tutorEmailVerifications, eq(tutorEmailVerifications.userId, tutorProfiles.userId))
+    .where(eq(tutorProfiles.userId, currentUser.id)).limit(1)
+  if (!verification?.challengeVerifiedAt
+    || verification.emailHash !== hashTutorEmail(currentUser.authEmail)) {
+    return NextResponse.json({ error: 'Verify your registered email before uploading a qualification certificate.' }, { status: 409 })
   }
 
   const contentType = request.headers
@@ -118,7 +70,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const bodyResult = await readLimitedBody(request)
+  const bodyResult = await readLimitedRequestBody(request, maxRequestSize)
 
   if (!bodyResult.ok) {
     return NextResponse.json(
@@ -156,7 +108,7 @@ export async function POST(request: Request) {
 
   const bytes = new Uint8Array(await file.arrayBuffer())
 
-  if (!isExpectedFileType(bytes, file.type)) {
+  if (!fileMatchesMimeSignature(bytes, file.type)) {
     return NextResponse.json(
       { error: 'The file content does not match its file type.' },
       { status: 400 },

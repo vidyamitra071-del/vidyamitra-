@@ -9,6 +9,7 @@ import { TutorCard } from '@/components/tutors/tutor-card'
 import { getActiveUser } from '@/lib/auth-server'
 import { db } from '@/lib/db'
 import { profiles, tutorAvailability, tutorCertificates, tutorFavorites, tutorProfiles, tutorSkills, type SkillCategory } from '@/lib/db/schema'
+import { publicTutorVisibilityConditions } from '@/lib/tutor-visibility'
 
 export const metadata: Metadata = { title: 'Find a tutor' }
 
@@ -27,7 +28,7 @@ export default async function TutorsPage({ searchParams }: { searchParams: Searc
   const maxFeeInput = (params.maxFee ?? '').trim()
   const maxFee = maxFeeInput ? Number(maxFeeInput) : Number.NaN
   const weekday = params.weekday === '' || params.weekday === undefined ? null : Number(params.weekday)
-  const conditions = [eq(tutorProfiles.profilePublished, true), eq(profiles.accountStatus, 'active')]
+  const conditions = [...publicTutorVisibilityConditions()]
   const topicConditions: (typeof conditions[number])[] = []
   const preferenceConditions: (typeof conditions[number])[] = []
 
@@ -45,10 +46,10 @@ export default async function TutorsPage({ searchParams }: { searchParams: Searc
 
   const [exactTutors, currentUser] = await Promise.all([
     db
-      .select({ id: tutorProfiles.userId, name: profiles.name, headline: tutorProfiles.headline, city: tutorProfiles.city, hourlyFee: tutorProfiles.hourlyFee, demoFee: tutorProfiles.demoFee })
+      .select({ id: tutorProfiles.userId, name: profiles.name, headline: tutorProfiles.headline, city: tutorProfiles.city, hourlyFee: tutorProfiles.hourlyFee, demoFee: tutorProfiles.demoFee, profilePhotoPath: tutorProfiles.profilePhotoPath })
       .from(tutorProfiles)
       .innerJoin(profiles, eq(profiles.id, tutorProfiles.userId))
-      .where(and(...conditions, ...preferenceConditions))
+      .where(and(...conditions, ...topicConditions, ...preferenceConditions))
       .orderBy(tutorProfiles.createdAt)
       .limit(48),
     getActiveUser(),
@@ -56,7 +57,7 @@ export default async function TutorsPage({ searchParams }: { searchParams: Searc
   const relatedTutors =
     exactTutors.length === 0 && (q || category)
       ? await db
-          .select({ id: tutorProfiles.userId, name: profiles.name, headline: tutorProfiles.headline, city: tutorProfiles.city, hourlyFee: tutorProfiles.hourlyFee, demoFee: tutorProfiles.demoFee })
+          .select({ id: tutorProfiles.userId, name: profiles.name, headline: tutorProfiles.headline, city: tutorProfiles.city, hourlyFee: tutorProfiles.hourlyFee, demoFee: tutorProfiles.demoFee, profilePhotoPath: tutorProfiles.profilePhotoPath })
           .from(tutorProfiles)
           .innerJoin(profiles, eq(profiles.id, tutorProfiles.userId))
           .where(and(...conditions, ...topicConditions))
@@ -67,12 +68,16 @@ export default async function TutorsPage({ searchParams }: { searchParams: Searc
   const showingRelatedTutors = exactTutors.length === 0 && relatedTutors.length > 0
   const ids = tutors.map((tutor) => tutor.id)
   const [skillRows, verifiedRows, favoriteRows] = await Promise.all([
-    ids.length ? db.select({ tutorId: tutorSkills.tutorId, name: tutorSkills.name }).from(tutorSkills).where(inArray(tutorSkills.tutorId, ids)) : Promise.resolve([]),
+    ids.length ? db.select({ tutorId: tutorSkills.tutorId, name: tutorSkills.name, category: tutorSkills.category }).from(tutorSkills).where(inArray(tutorSkills.tutorId, ids)) : Promise.resolve([]),
     ids.length ? db.select({ tutorId: tutorCertificates.tutorId }).from(tutorCertificates).where(and(inArray(tutorCertificates.tutorId, ids), eq(tutorCertificates.status, 'approved'))) : Promise.resolve([]),
     currentUser?.role === 'learner' && ids.length ? db.select({ tutorId: tutorFavorites.tutorId }).from(tutorFavorites).where(and(eq(tutorFavorites.learnerId, currentUser.id), inArray(tutorFavorites.tutorId, ids))) : Promise.resolve([]),
   ])
   const skillsByTutor = new Map<string, string[]>()
-  for (const skill of skillRows) skillsByTutor.set(skill.tutorId, [...(skillsByTutor.get(skill.tutorId) ?? []), skill.name])
+  const academicTutorIds = new Set<string>()
+  for (const skill of skillRows) {
+    skillsByTutor.set(skill.tutorId, [...(skillsByTutor.get(skill.tutorId) ?? []), skill.name])
+    if (skill.category === 'academic') academicTutorIds.add(skill.tutorId)
+  }
   const verifiedIds = new Set(verifiedRows.map((row) => row.tutorId))
   const favoriteIds = new Set(favoriteRows.map((row) => row.tutorId))
 
@@ -110,7 +115,19 @@ export default async function TutorsPage({ searchParams }: { searchParams: Searc
             {tutors.length ? (
               <div className="tutor-results-grid">
                 {tutors.map((tutor) => (
-                  <TutorCard key={tutor.id} tutor={{ ...tutor, skills: skillsByTutor.get(tutor.id) ?? [], verified: verifiedIds.has(tutor.id), favorited: favoriteIds.has(tutor.id) }} />
+                  <TutorCard key={tutor.id} tutor={{
+                    id: tutor.id,
+                    name: tutor.name,
+                    headline: tutor.headline,
+                    city: tutor.city,
+                    hourlyFee: tutor.hourlyFee,
+                    demoFee: tutor.demoFee,
+                    profilePhoto: tutor.profilePhotoPath ? `/api/tutors/${encodeURIComponent(tutor.id)}/photo` : null,
+                    skills: skillsByTutor.get(tutor.id) ?? [],
+                    verified: verifiedIds.has(tutor.id),
+                    demoFirst: academicTutorIds.has(tutor.id) && !verifiedIds.has(tutor.id),
+                    favorited: favoriteIds.has(tutor.id),
+                  }} />
                 ))}
               </div>
             ) : (

@@ -27,6 +27,7 @@ export function SiteHeader() {
 
         <div className="hidden items-center gap-3 md:flex">
           <Link href="/sign-in" className="nav-link px-3 py-2">Log in</Link>
+          <Link href="/admin-login" className="nav-link px-3 py-2">Admin</Link>
           <Link href="/sign-up" className={buttonVariants({ size: 'lg', className: 'rounded-full px-5' })}>
             Get started
           </Link>
@@ -43,6 +44,7 @@ export function SiteHeader() {
               </Link>
             ))}
             <Link href="/sign-in" className="mobile-menu-link">Log in</Link>
+            <Link href="/admin-login" className="mobile-menu-link">Administrator sign in</Link>
             <Link href="/sign-up" className={buttonVariants({ size: 'lg', className: 'mt-2 rounded-full' })}>
               Get started
             </Link>

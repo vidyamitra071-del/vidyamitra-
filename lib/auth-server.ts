@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation'
 import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { profiles, type UserRole } from '@/lib/db/schema'
+import { learners, profiles, tutors, type UserRole } from '@/lib/db/schema'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { isUnauthenticatedAuthError } from '@/lib/supabase/errors'
 import { isDesignatedAdminEmail } from '@/lib/admin-auth'
@@ -52,18 +52,31 @@ export async function getActiveUserById(id: string): Promise<ActiveUser | null> 
       email: profiles.email,
       role: profiles.role,
       accountStatus: profiles.accountStatus,
+      learnerId: learners.userId,
+      tutorId: tutors.userId,
     })
     .from(profiles)
+    .leftJoin(learners, eq(learners.userId, profiles.id))
+    .leftJoin(tutors, eq(tutors.userId, profiles.id))
     .where(eq(profiles.id, id))
     .limit(1)
 
   if (!record || record.accountStatus !== 'active') return null
 
+  const role: UserRole | null = record.role === 'admin'
+    ? 'admin'
+    : record.tutorId && !record.learnerId
+      ? 'tutor'
+      : record.learnerId && !record.tutorId
+        ? 'learner'
+        : null
+  if (!role) return null
+
   return {
     id: record.id,
     name: record.name,
     email: record.email,
-    role: record.role,
+    role,
   }
 }
 

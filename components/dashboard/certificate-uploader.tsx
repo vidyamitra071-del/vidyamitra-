@@ -24,8 +24,10 @@ const allowedTypes = new Set([
 ])
 
 export function CertificateUploader({
+  tutorId,
   certificates,
 }: {
+  tutorId: string
   certificates: Certificate[]
 }) {
   const router = useRouter()
@@ -166,9 +168,7 @@ export function CertificateUploader({
 
               <a
                 className="download-link"
-                href={`/api/tutor/certificates/${encodeURIComponent(
-                  certificate.id,
-                )}`}
+                href={`/api/tutor/certificates/${encodeURIComponent(certificate.id)}?tutorId=${encodeURIComponent(tutorId)}`}
               >
                 View
               </a>

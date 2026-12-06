@@ -1,18 +1,25 @@
 
-import pkg from '@next/env'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import dotenv from 'dotenv'
+import { readFile } from 'node:fs/promises'
 import { Pool } from 'pg'
+import { assertStagingEnvironment } from './staging-config.mjs'
 
-const { loadEnvConfig } = pkg
-loadEnvConfig(process.cwd())
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const loaded = dotenv.config({ path: path.join(root, '.env.staging.local'), override: true })
+if (loaded.error) throw new Error('Unable to load .env.staging.local.')
+assertStagingEnvironment(process.env)
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL is missing.')
-}
+const databaseUrl = new URL(process.env.DATABASE_URL)
+databaseUrl.searchParams.delete('sslmode')
+const stagingCa = await readFile(path.join(root, 'cert', 'supabase-staging-ca.crt'), 'utf8')
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: databaseUrl.toString(),
   max: 1,
   connectionTimeoutMillis: 10000,
+  ssl: { ca: stagingCa, rejectUnauthorized: true },
 })
 
 const tables = [

@@ -9,7 +9,16 @@
     "start": "next start",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
-    "bootstrap:admin": "node scripts/bootstrap-admin.mjs"
+    "test:onboarding": "node --experimental-strip-types --test scripts/onboarding.test.mjs",
+    "test:welcome-email": "node --experimental-strip-types --test scripts/welcome-email-diagnostics.test.mjs",
+    "bootstrap:admin": "node scripts/bootstrap-admin.mjs",
+    "staging:validate": "node scripts/staging.mjs validate",
+    "staging:preflight": "node scripts/staging.mjs preflight",
+    "staging:dev": "node scripts/staging.mjs dev",
+    "staging:build": "node scripts/staging.mjs build",
+    "staging:migrate": "node scripts/staging.mjs migrate",
+    "staging:bootstrap-admin": "node scripts/staging.mjs bootstrap-admin",
+    "test:staging-config": "node --test scripts/staging-config.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

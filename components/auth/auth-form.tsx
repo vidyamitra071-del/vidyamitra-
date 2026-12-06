@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, BookOpen, Check, LoaderCircle } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { requestWelcomeEmailBestEffort } from '@/lib/auth/welcome-email-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -35,14 +36,16 @@ export function AuthForm({
   mode,
   initialRole = 'learner',
   adminOnly = false,
+  initialMessage = '',
 }: {
   mode: AuthMode
   initialRole?: RegistrationRole
   adminOnly?: boolean
+  initialMessage?: string
 }) {
   const router = useRouter()
   const [role, setRole] = useState<RegistrationRole>(initialRole)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(initialMessage)
   const [pending, startTransition] = useTransition()
   const isSignUp = mode === 'sign-up'
 
@@ -59,6 +62,7 @@ export function AuthForm({
     setMessage('')
 
     startTransition(async () => {
+      let authEstablished = false
       try {
         if (isSignUp) {
           const supabase = createSupabaseBrowserClient()
@@ -67,30 +71,51 @@ export function AuthForm({
             password,
             options: {
               data: { name, role },
-              emailRedirectTo: `${window.location.origin}/auth/callback`,
             },
           })
           if (error) {
+            if (adminOnly) {
+              console.error('[auth] Admin sign-in rejected by Supabase Auth', {
+                status: error.status,
+                code: error.code,
+              })
+            }
             setMessage(getAuthFailureMessage(error, mode))
             return
           }
+          authEstablished = true
           if (!data.session) {
-            setMessage('Your account was created. Check your email to confirm it, then sign in.')
+            setMessage('Your account was created, but this Supabase project still requires email confirmation. Disable Confirm email in Supabase Auth to enable immediate sign-in.')
             return
           }
         } else {
           const supabase = createSupabaseBrowserClient()
           const { error } = await supabase.auth.signInWithPassword({ email, password })
           if (error) {
+            if (adminOnly) {
+              console.error('[auth] Admin sign-in rejected by Supabase Auth', {
+                status: error.status,
+                code: error.code,
+              })
+            }
             setMessage(getAuthFailureMessage(error, mode))
             return
           }
+          authEstablished = true
         }
 
         const supabase = createSupabaseBrowserClient()
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
         if (sessionError) {
-          setMessage(getAuthFailureMessage(sessionError, mode))
+          if (adminOnly) {
+            console.error('[auth] Admin session validation failed', {
+              status: sessionError.status,
+              code: sessionError.code,
+            })
+            setMessage('Your credentials were accepted, but we could not validate the administrator session. Please try again.')
+          } else {
+            setMessage(getAuthFailureMessage(sessionError, mode))
+          }
           return
         }
         if (!sessionData.session?.user) {
@@ -119,21 +144,53 @@ export function AuthForm({
           return
         }
 
-        if (isSignUp) {
+        let recoveredOnboarding = false
+        if (!adminOnly) {
           const onboarding = await fetch('/api/onboarding', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ role }),
+            body: JSON.stringify(isSignUp ? { role } : {}),
           })
+          const onboardingResult = await onboarding.json().catch(() => null) as {
+            error?: unknown
+            recovered?: unknown
+          } | null
           if (!onboarding.ok) {
-            setMessage('Your account was created, but setup could not finish. Sign in to continue, then contact support if the issue persists.')
+            const detail = typeof onboardingResult?.error === 'string'
+              ? onboardingResult.error
+              : 'Account setup is temporarily unavailable. Please try again.'
+            setMessage(isSignUp
+              ? `Your account was created, but setup could not finish. ${detail}`
+              : `You are signed in, but account setup could not finish. Try signing in again to retry setup; do not create another account. ${detail}`)
             return
           }
+          recoveredOnboarding = onboardingResult?.recovered === true
+        }
+
+        if (isSignUp || recoveredOnboarding) {
+          await requestWelcomeEmailBestEffort()
         }
 
         router.push('/dashboard')
         router.refresh()
       } catch (error) {
+        if (adminOnly && authEstablished) {
+          try {
+            const { error: signOutError } = await createSupabaseBrowserClient().auth.signOut()
+            if (signOutError) {
+              console.error('[auth] Sign-out after failed administrator verification failed', { error: signOutError.name })
+            }
+          } catch (signOutError) {
+            console.error('[auth] Sign-out after failed administrator verification failed', {
+              error: signOutError instanceof Error ? signOutError.name : 'UnknownError',
+            })
+          }
+          console.error('[auth] Administrator verification request failed after authentication', {
+            error: error instanceof Error ? error.name : 'UnknownError',
+          })
+          setMessage('We could not verify administrator access. Please try again.')
+          return
+        }
         setMessage(
           error instanceof TypeError
             ? isSignUp

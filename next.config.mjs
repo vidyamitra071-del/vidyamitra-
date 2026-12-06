@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || '.next',
+  agentRules: false,
   allowedDevOrigins: ['localhost', '127.0.0.1', '192.168.1.41'],
   images: {
     unoptimized: true,

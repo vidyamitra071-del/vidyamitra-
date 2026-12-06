@@ -11,8 +11,10 @@ type TutorCardProps = {
   city: string | null
   hourlyFee: string | null
   demoFee: string | null
+  profilePhoto: string | null
   skills: string[]
   verified: boolean
+  demoFirst: boolean
   favorited: boolean
 }
 
@@ -23,7 +25,9 @@ export function TutorCard({ tutor }: { tutor: TutorCardProps }) {
       <CardContent className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="tutor-avatar" aria-hidden="true">{initials}</span>
+            {tutor.profilePhoto
+              ? <img src={tutor.profilePhoto} alt="" className="tutor-avatar object-cover" />
+              : <span className="tutor-avatar" aria-hidden="true">{initials}</span>}
             <div className="min-w-0 pt-1">
               <Link href={`/tutors/${encodeURIComponent(tutor.id)}`} className="tutor-name-link">
                 <h2 className="truncate text-lg font-semibold">{tutor.name}</h2>
@@ -38,6 +42,7 @@ export function TutorCard({ tutor }: { tutor: TutorCardProps }) {
         <div className="mt-4 flex flex-wrap gap-2">
           {tutor.skills.slice(0, 4).map((skill) => <Badge key={skill} variant="secondary" className="skill-badge">{skill}</Badge>)}
           {tutor.verified && <Badge variant="outline" className="verified-badge"><BadgeCheck data-icon="inline-start" aria-hidden="true" /> Academic credentials reviewed</Badge>}
+          {tutor.demoFirst && <Badge variant="outline">Demo first · credentials pending</Badge>}
         </div>
         <div className="tutor-card-footer">
           <div>

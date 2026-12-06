@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requestHasRole } from '@/lib/api-auth'
 import { db } from '@/lib/db'
-import { tutorFavorites, tutorProfiles } from '@/lib/db/schema'
+import { profiles, tutorFavorites, tutorProfiles } from '@/lib/db/schema'
+import { publicTutorVisibilityConditions } from '@/lib/tutor-visibility'
 
 const favoriteSchema = z.object({ tutorId: z.uuid() })
 
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
   if (!learner) return NextResponse.json({ error: 'Sign in with a learner account to save tutors.' }, { status: 401 })
   const parsed = favoriteSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Choose a valid tutor.' }, { status: 400 })
-  const [tutor] = await db.select({ userId: tutorProfiles.userId }).from(tutorProfiles).where(and(eq(tutorProfiles.userId, parsed.data.tutorId), eq(tutorProfiles.profilePublished, true))).limit(1)
+  const [tutor] = await db.select({ userId: tutorProfiles.userId }).from(tutorProfiles).innerJoin(profiles, eq(profiles.id, tutorProfiles.userId)).where(and(eq(tutorProfiles.userId, parsed.data.tutorId), ...publicTutorVisibilityConditions())).limit(1)
   if (!tutor) return NextResponse.json({ error: 'Tutor profile not found.' }, { status: 404 })
   await db.insert(tutorFavorites).values({ id: crypto.randomUUID(), learnerId: learner.id, tutorId: tutor.userId }).onConflictDoNothing()
   return NextResponse.json({ ok: true, favorited: true })

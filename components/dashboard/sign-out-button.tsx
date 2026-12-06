@@ -1,12 +1,16 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { LogOut } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 
-export function SignOutButton() {
-  const router = useRouter()
+export function SignOutButton({
+  redirectTo = '/',
+  label = 'Sign out',
+}: {
+  redirectTo?: string
+  label?: string
+}) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState('')
 
@@ -19,8 +23,7 @@ export function SignOutButton() {
           setError('We could not sign you out. Please try again.')
           return
         }
-        router.replace('/')
-        router.refresh()
+        window.location.replace(redirectTo)
       } catch {
         setError('We could not sign you out. Please try again.')
       }
@@ -39,7 +42,7 @@ export function SignOutButton() {
         className="signout-button"
       >
         <LogOut aria-hidden="true" />
-        <span>{pending ? 'Signing out…' : 'Sign out'}</span>
+        <span>{pending ? 'Signing out…' : label}</span>
       </button>
     </div>
   )

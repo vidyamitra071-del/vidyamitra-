@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 
 const reviewSchema = z.object({
   decision: z.enum(['approved', 'rejected']),
-  reason: z.string().trim().max(500).optional(),
+  reason: z.string().trim().min(5).max(500).optional(),
 }).strict().refine(
   value => value.decision !== 'rejected' || Boolean(value.reason),
   { path: ['reason'] }
@@ -136,7 +136,9 @@ export async function PATCH(
 
     return NextResponse.json(result)
   } catch (error) {
-    console.error('Certificate review failed:', error)
+    console.error('Certificate review failed:', {
+      error: error instanceof Error ? error.name : 'UnknownError',
+    })
 
     return NextResponse.json(
       { error: 'Unable to process certificate review.' },

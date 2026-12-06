@@ -83,6 +83,12 @@ export async function PATCH(
   ) {
     updates.status = 'cancelled'
   } else if (
+    parsed.data.action === 'decline' &&
+    booking.status === 'requested' &&
+    currentUser.role === 'tutor'
+  ) {
+    updates.status = 'cancelled'
+  } else if (
     parsed.data.action === 'cancel' &&
     booking.status === 'confirmed'
   ) {

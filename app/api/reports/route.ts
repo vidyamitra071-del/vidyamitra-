@@ -5,7 +5,10 @@ import { getRequestUser } from '@/lib/api-auth'
 import { db } from '@/lib/db'
 import { profiles, userReports } from '@/lib/db/schema'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { readLimitedRequestBody } from '@/lib/upload-validation'
 
+const maxRequestSize = 5.5 * 1024 * 1024
+const maxEvidenceSize = 5 * 1024 * 1024
 const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png'])
 const categorySchema = z.enum(['misleading_profile', 'suspicious_certificate', 'harassment', 'spam', 'fee_dispute', 'inappropriate_content', 'fraud', 'other'])
 
@@ -18,7 +21,29 @@ function validSignature(bytes: Uint8Array, type: string) {
 export async function POST(request: Request) {
   const reporter = await getRequestUser(request)
   if (!reporter || !['learner', 'tutor'].includes(reporter.role)) return NextResponse.json({ error: 'Sign in to submit a report.' }, { status: 401 })
-  const formData = await request.formData().catch(() => null)
+
+  const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase()
+  if (contentType !== 'multipart/form-data') {
+    return NextResponse.json({ error: 'Submit a valid report form.' }, { status: 415 })
+  }
+  const contentLength = request.headers.get('content-length')
+  if (contentLength !== null) {
+    if (!/^\d+$/.test(contentLength)) return NextResponse.json({ error: 'Invalid request size.' }, { status: 400 })
+    if (Number(contentLength) > maxRequestSize) return NextResponse.json({ error: 'The evidence file is too large.' }, { status: 413 })
+  }
+  const bodyResult = await readLimitedRequestBody(request, maxRequestSize)
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: 'The evidence file is too large or the request is invalid.' },
+      { status: bodyResult.tooLarge ? 413 : 400 },
+    )
+  }
+  const uploadRequest = new Request(request.url, {
+    method: 'POST',
+    headers: request.headers,
+    body: bodyResult.bytes,
+  })
+  const formData = await uploadRequest.formData().catch(() => null)
   if (!formData) return NextResponse.json({ error: 'Complete the report form and try again.' }, { status: 400 })
   const parsed = z.object({
     reportedUserId: z.uuid(),
@@ -37,7 +62,7 @@ export async function POST(request: Request) {
   let evidencePath: string | null = null
   let uploadedEvidencePath: string | undefined
   if (file instanceof File && file.size > 0) {
-    if (!allowedTypes.has(file.type) || file.size > 5 * 1024 * 1024) return NextResponse.json({ error: 'Evidence must be a PDF, JPG or PNG under 5 MB.' }, { status: 400 })
+    if (!allowedTypes.has(file.type) || file.size > maxEvidenceSize) return NextResponse.json({ error: 'Evidence must be a PDF, JPG or PNG under 5 MB.' }, { status: 400 })
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (!validSignature(bytes, file.type)) return NextResponse.json({ error: 'The file content does not match its file type.' }, { status: 400 })
     const name = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'evidence'
