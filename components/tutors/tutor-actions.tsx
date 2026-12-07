@@ -33,7 +33,8 @@ export function TutorActions({ tutorId, isLearner, initialFavorited, demoFee }: 
 
   async function requestDemo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const formData = new FormData(form)
     const selectedTime = String(formData.get('scheduledAt') ?? '')
     const scheduledAt = new Date(selectedTime)
     const proposedDemoFee = String(formData.get('demoFee') ?? '').trim()
@@ -52,7 +53,7 @@ export function TutorActions({ tutorId, isLearner, initialFavorited, demoFee }: 
       const body = await response.json().catch(() => null)
       if (!response.ok) throw new Error(body?.error || 'We could not send that demo request.')
       setMessage('Your demo request and proposed fee are with the tutor. The tutor must accept both the time and fee before confirming.')
-      event.currentTarget.reset()
+      form.reset()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'We could not send that demo request.')
     } finally {
@@ -62,7 +63,8 @@ export function TutorActions({ tutorId, isLearner, initialFavorited, demoFee }: 
 
   async function submitReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const formData = new FormData(form)
     setPending(true)
     setMessage('')
     try {
@@ -70,7 +72,7 @@ export function TutorActions({ tutorId, isLearner, initialFavorited, demoFee }: 
       const body = await response.json().catch(() => null)
       if (!response.ok) throw new Error(body?.error || 'We could not submit your report.')
       setMessage('Thank you. Our team will review your report.')
-      event.currentTarget.reset()
+      form.reset()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'We could not submit your report.')
     } finally {

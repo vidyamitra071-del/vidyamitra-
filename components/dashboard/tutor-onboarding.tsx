@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { BadgeCheck, Check, LoaderCircle, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SignOutButton } from '@/components/dashboard/sign-out-button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -97,7 +98,15 @@ export function TutorOnboarding({
         setResendAvailableAt(Date.now() + result.retryAfterSeconds * 1000)
         if (result?.otpPendingForRequestedPhone) setOtpSent(true)
       }
-      if (!response.ok) throw new Error(result?.error || 'Could not send the OTP.')
+      if (!response.ok) {
+        // Clear the old code only when the server confirms delivery failure
+        // invalidated it; cooldown/configuration errors may leave it usable.
+        if (result?.otpInvalidated === true) {
+          setOtpSent(false)
+          setOtp('')
+        }
+        throw new Error(result?.error || 'Could not send the OTP.')
+      }
       if (result?.verified) {
         setVerified(true)
         setOtpSent(false)
@@ -224,7 +233,7 @@ export function TutorOnboarding({
           <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-green-100 text-green-700"><BadgeCheck aria-hidden="true" /></span>
           <p className="section-kicker mt-5">Application submitted</p>
           <h1>Your Tutor Profile Has Been Submitted!</h1>
-          <p className="mt-3 text-muted-foreground">Your profile is currently under review by the VidyaMitra administration team. Once approved, your profile will become visible to learners.</p>
+          <p className="mt-3 text-muted-foreground">Your profile is under review. Once it is approved, you can publish it from your tutor dashboard to make it visible to learners.</p>
           <Button type="button" className="mt-6 rounded-full" onClick={() => router.push('/tutor')}>Go to Tutor Dashboard</Button>
         </section>
       </main>
@@ -235,6 +244,7 @@ export function TutorOnboarding({
     <main className="mx-auto max-w-5xl p-4 md:p-8">
       <div className="portal-page-heading">
         <div><p className="section-kicker">Tutor onboarding</p><h1>Let&apos;s Build Your Tutor Profile</h1><p>Show learners what you can teach and why they should learn from you.</p></div>
+        <SignOutButton redirectTo="/sign-in" />
       </div>
       <ol className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {['Personal information', 'Teaching information', 'Qualification', 'Review'].map((label, index) => (

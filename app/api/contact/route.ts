@@ -1,11 +1,11 @@
 
 import { createHmac, randomUUID } from 'node:crypto'
-import { isIP } from 'node:net'
 import { sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { contactSubmissions } from '@/lib/db/schema'
+import { getContactRateLimitIp } from '@/lib/contact-rate-limit'
 
 const contactSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
@@ -123,12 +123,12 @@ export async function POST(request: Request) {
     )
   }
 
-  const ip =
-    process.env.NODE_ENV === 'production'
-      ? request.headers.get('x-real-ip')?.trim()
-      : 'development'
+  const ip = getContactRateLimitIp(
+    process.env.NODE_ENV,
+    request.headers.get('x-real-ip'),
+  )
 
-  if (!ip || isIP(ip) === 0) {
+  if (!ip) {
     return NextResponse.json(
       { error: 'Contact form is temporarily unavailable.' },
       { status: 503 },

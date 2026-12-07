@@ -4,9 +4,9 @@ import { getRequestUser } from '@/lib/api-auth'
 import { db } from '@/lib/db'
 import { welcomeEmailDeliveries } from '@/lib/db/schema'
 import { getWelcomeEmailDiagnostic, type WelcomeEmailPhase } from '@/lib/auth/welcome-email-diagnostics'
+import { getEmailProviderConfiguration, sendEmail } from '@/lib/email/transport'
 
 const staleDeliveryMs = 10 * 60_000
-const sendTimeoutMs = 10_000
 
 function escapeHtml(value: string) {
   return value
@@ -26,10 +26,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Submit a valid request.' }, { status: 415 })
   }
 
-  const apiKey = process.env.RESEND_API_KEY
-  const from = process.env.RESEND_FROM_EMAIL
-  if (!apiKey || !from) {
-    console.error('[welcome-email] Resend is not configured')
+  const emailConfiguration = getEmailProviderConfiguration()
+  if (!emailConfiguration.ok) {
+    console.error('[welcome-email] Email provider is not configured', {
+      reason: emailConfiguration.reason,
+    })
     return NextResponse.json({ error: 'Welcome email delivery is not configured.' }, { status: 503 })
   }
 
@@ -94,27 +95,22 @@ export async function POST(request: Request) {
     ].join('\n')
 
     let providerStatus: number | undefined
+    let providerFailure: string | undefined
     try {
-      phase = 'resend-api-request'
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': `vidyamitra-welcome-${user.id}`,
-        },
-        body: JSON.stringify({
-          from,
-          to: [user.email],
-          subject: 'Thank You for Joining VidyaMitra!',
-          text,
-          html,
-        }),
-        signal: AbortSignal.timeout(sendTimeoutMs),
+      phase = 'email-send'
+      const result = await sendEmail(emailConfiguration.config, {
+        to: [user.email],
+        subject: 'Thank You for Joining VidyaMitra!',
+        text,
+        html,
+        idempotencyKey: `vidyamitra-welcome-${user.id}`,
       })
-      if (!response.ok) {
-        providerStatus = response.status
-        throw new Error('Email provider rejected the welcome message.')
+      if (!result.ok) {
+        providerStatus = result.providerStatus
+        providerFailure = result.reason
+        const error = new Error('Email delivery failed.')
+        error.name = result.reason === 'timeout' ? 'TimeoutError' : 'EmailProviderError'
+        throw error
       }
 
       const sentAt = new Date()
@@ -131,6 +127,8 @@ export async function POST(request: Request) {
     } catch (error) {
       console.error('[welcome-email] Delivery failed', {
         ...getWelcomeEmailDiagnostic(error, phase),
+        provider: emailConfiguration.config.provider,
+        failure: providerFailure,
         providerStatus,
       })
 

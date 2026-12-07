@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, LoaderCircle, Send } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -8,10 +8,31 @@ import { Textarea } from '@/components/ui/textarea'
 
 type Message = { id: string; senderId: string; body: string; createdAt: Date | string }
 
-export function MessageThread({ bookingId, currentUserId, otherName, initialMessages }: { bookingId: string; currentUserId: string; otherName: string; initialMessages: Message[] }) {
+export function MessageThread({ bookingId, currentUserId, otherName, initialMessages, dashboardHref }: { bookingId: string; currentUserId: string; otherName: string; initialMessages: Message[]; dashboardHref: string }) {
   const [messages, setMessages] = useState(initialMessages)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    void fetch('/api/messages', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bookingId }),
+      signal: controller.signal,
+    }).then(async (response) => {
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.error || 'Could not mark messages as read.')
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) {
+        setNotice(error instanceof Error ? error.message : 'Could not mark messages as read.')
+      }
+    })
+
+    return () => controller.abort()
+  }, [bookingId])
+
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
@@ -34,7 +55,7 @@ export function MessageThread({ bookingId, currentUserId, otherName, initialMess
   }
   return (
     <section className="message-thread">
-      <div className="message-thread-heading"><Link href="/learner#bookings" className="back-link"><ArrowLeft aria-hidden="true" /> Back to demos</Link><div><p className="section-kicker">A thoughtful conversation</p><h1>Messages with {otherName}</h1></div></div>
+      <div className="message-thread-heading"><Link href={dashboardHref} className="back-link"><ArrowLeft aria-hidden="true" /> Back to demos</Link><div><p className="section-kicker">A thoughtful conversation</p><h1>Messages with {otherName}</h1></div></div>
       <div className="message-list" aria-live="polite">
         {messages.length ? messages.map((message) => <article key={message.id} className={`message-bubble ${message.senderId === currentUserId ? 'message-mine' : ''}`}><p>{message.body}</p><time dateTime={new Date(message.createdAt).toISOString()}>{new Date(message.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time></article>) : <p className="message-empty">Say hello and talk through your next step.</p>}
       </div>

@@ -416,6 +416,10 @@ async function main() {
   ], {
     ...process.env,
     NEXT_DIST_DIR: '.next-staging',
+    NODE_OPTIONS: [
+      process.env.NODE_OPTIONS,
+      `--require="${path.join(root, 'scripts', 'staging-env-preload.cjs').replace(/\\/g, '\\\\')}"`,
+    ].filter(Boolean).join(' '),
   })
 }
 

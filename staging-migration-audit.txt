@@ -1,0 +1,2525 @@
+﻿VIDYAMITRA STAGING MIGRATION AUDIT
+
+
+========================================
+FILE: 0000_initial_schema.sql
+========================================
+CREATE TABLE "admin_audit_log" (
+	"id" text PRIMARY KEY NOT NULL,
+	"actorId" uuid NOT NULL,
+	"action" text NOT NULL,
+	"targetType" text NOT NULL,
+	"targetId" text,
+	"details" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"createdAt" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "contact_settings" (
+	"singleton" boolean PRIMARY KEY DEFAULT true NOT NULL,
+	"contactEmail" text,
+	"phone" text,
+	"whatsapp" text,
+	"address" text,
+	"emailEnabled" boolean DEFAULT false NOT NULL,
+	"phoneEnabled" boolean DEFAULT false NOT NULL,
+	"whatsappEnabled" boolean DEFAULT false NOT NULL,
+	"addressEnabled" boolean DEFAULT false NOT NULL,
+	"updatedAt" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "contact_submissions" (
+	"id" text PRIMARY KEY NOT NULL,
+	"fullName" text NOT NULL,
+	"email" text NOT NULL,
+	"subject" text NOT NULL,
+	"message" text NOT NULL,
+	"ipHash" text NOT NULL,
+	"createdAt" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "demo_bookings" (
+	"id" text PRIMARY KEY NOT NULL,
+	"learnerId" uuid NOT NULL,
+	"tutorId" uuid NOT NULL,
+	"scheduledAt" timestamp with time zone,
+	"demoFee" numeric(10, 2) NOT NULL,
+	"status" text DEFAULT 'requested' NOT NULL,
+	"learnerDecisionAt" timestamp,
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	"updatedAt" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "learner_profiles" (
+	"userId" uuid PRIMARY KEY NOT NULL,
+	"city" text,
+	"learningGoals" text,
+	"interests" text[] DEFAULT '{}'::text[] NOT NULL,
+	"preferredMode" text DEFAULT 'online' NOT NULL,
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	"updatedAt" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "messages" (
+	"id" text PRIMARY KEY NOT NULL,
+	"bookingId" text NOT NULL,
+	"senderId" uuid NOT NULL,
+	"recipientId" uuid NOT NULL,
+	"body" text NOT NULL,
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	"readAt" timestamp
+);
+--> statement-breakpoint
+CREATE TABLE "profiles" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"email" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"role" text DEFAULT 'learner' NOT NULL,
+	"account_status" text DEFAULT 'active' NOT NULL,
+	"account_status_reason" text,
+	CONSTRAINT "profiles_email_unique" UNIQUE("email")
+);
+--> statement-breakpoint
+CREATE TABLE "regular_sessions" (
+	"id" text PRIMARY KEY NOT NULL,
+	"bookingId" text NOT NULL,
+	"scheduledAt" timestamp with time zone NOT NULL,
+	"status" text DEFAULT 'scheduled' NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "tutor_availability" (
+	"id" text PRIMARY KEY NOT NULL,
+	"tutorId" uuid NOT NULL,
+	"weekday" smallint NOT NULL,
+	"startTime" time NOT NULL,
+	"endTime" time NOT NULL,
+	CONSTRAINT "tutor_availability_tutorId_weekday_startTime_endTime_unique" UNIQUE("tutorId","weekday","startTime","endTime")
+);
+--> statement-breakpoint
+CREATE TABLE "tutor_certificates" (
+	"id" text PRIMARY KEY NOT NULL,
+	"tutorId" uuid NOT NULL,
+	"pathname" text NOT NULL,
+	"fileName" text NOT NULL,
+	"contentType" text NOT NULL,
+	"sizeBytes" integer NOT NULL,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"rejectionReason" text,
+	"reviewedBy" uuid,
+	"submittedAt" timestamp DEFAULT now() NOT NULL,
+	"reviewedAt" timestamp,
+	CONSTRAINT "tutor_certificates_pathname_unique" UNIQUE("pathname")
+);
+--> statement-breakpoint
+CREATE TABLE "tutor_favorites" (
+	"id" text PRIMARY KEY NOT NULL,
+	"learnerId" uuid NOT NULL,
+	"tutorId" uuid NOT NULL,
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "tutor_favorites_learnerId_tutorId_unique" UNIQUE("learnerId","tutorId")
+);
+--> statement-breakpoint
+CREATE TABLE "tutor_profiles" (
+	"userId" uuid PRIMARY KEY NOT NULL,
+	"headline" text,
+	"bio" text,
+	"city" text,
+	"yearsExperience" integer DEFAULT 0 NOT NULL,
+	"hourlyFee" numeric(10, 2),
+	"demoFee" numeric(10, 2),
+	"timezone" text DEFAULT 'Asia/Kolkata' NOT NULL,
+	"profilePublished" boolean DEFAULT false NOT NULL,
+	"shareContact" boolean DEFAULT false NOT NULL,
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	"updatedAt" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "tutor_skills" (
+	"id" text PRIMARY KEY NOT NULL,
+	"tutorId" uuid NOT NULL,
+	"name" text NOT NULL,
+	"category" text NOT NULL,
+	"createdAt" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "tutor_unavailable_dates" (
+	"id" text PRIMARY KEY NOT NULL,
+	"tutorId" uuid NOT NULL,
+	"date" date NOT NULL,
+	"reason" text,
+	CONSTRAINT "tutor_unavailable_dates_tutorId_date_unique" UNIQUE("tutorId","date")
+);
+--> statement-breakpoint
+CREATE TABLE "user_reports" (
+	"id" text PRIMARY KEY NOT NULL,
+	"reporterId" uuid NOT NULL,
+	"reportedUserId" uuid NOT NULL,
+	"category" text NOT NULL,
+	"description" text NOT NULL,
+	"evidencePath" text,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"adminNotes" text,
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	"updatedAt" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "admin_audit_log" ADD CONSTRAINT "admin_audit_log_actorId_profiles_id_fk" FOREIGN KEY ("actorId") REFERENCES "public"."profiles"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "demo_bookings" ADD CONSTRAINT "demo_bookings_learnerId_profiles_id_fk" FOREIGN KEY ("learnerId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "demo_bookings" ADD CONSTRAINT "demo_bookings_tutorId_profiles_id_fk" FOREIGN KEY ("tutorId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "learner_profiles" ADD CONSTRAINT "learner_profiles_userId_profiles_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "messages" ADD CONSTRAINT "messages_bookingId_demo_bookings_id_fk" FOREIGN KEY ("bookingId") REFERENCES "public"."demo_bookings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "messages" ADD CONSTRAINT "messages_senderId_profiles_id_fk" FOREIGN KEY ("senderId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "messages" ADD CONSTRAINT "messages_recipientId_profiles_id_fk" FOREIGN KEY ("recipientId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "regular_sessions" ADD CONSTRAINT "regular_sessions_bookingId_demo_bookings_id_fk" FOREIGN KEY ("bookingId") REFERENCES "public"."demo_bookings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_availability" ADD CONSTRAINT "tutor_availability_tutorId_profiles_id_fk" FOREIGN KEY ("tutorId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_certificates" ADD CONSTRAINT "tutor_certificates_tutorId_profiles_id_fk" FOREIGN KEY ("tutorId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_certificates" ADD CONSTRAINT "tutor_certificates_reviewedBy_profiles_id_fk" FOREIGN KEY ("reviewedBy") REFERENCES "public"."profiles"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_favorites" ADD CONSTRAINT "tutor_favorites_learnerId_profiles_id_fk" FOREIGN KEY ("learnerId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_favorites" ADD CONSTRAINT "tutor_favorites_tutorId_profiles_id_fk" FOREIGN KEY ("tutorId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD CONSTRAINT "tutor_profiles_userId_profiles_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_skills" ADD CONSTRAINT "tutor_skills_tutorId_profiles_id_fk" FOREIGN KEY ("tutorId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_unavailable_dates" ADD CONSTRAINT "tutor_unavailable_dates_tutorId_profiles_id_fk" FOREIGN KEY ("tutorId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_reports" ADD CONSTRAINT "user_reports_reporterId_profiles_id_fk" FOREIGN KEY ("reporterId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_reports" ADD CONSTRAINT "user_reports_reportedUserId_profiles_id_fk" FOREIGN KEY ("reportedUserId") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "demo_bookings_learner_idx" ON "demo_bookings" USING btree ("learnerId","createdAt");--> statement-breakpoint
+CREATE INDEX "demo_bookings_tutor_idx" ON "demo_bookings" USING btree ("tutorId","createdAt");--> statement-breakpoint
+CREATE INDEX "messages_booking_idx" ON "messages" USING btree ("bookingId","createdAt");--> statement-breakpoint
+CREATE UNIQUE INDEX "profiles_single_admin" ON "profiles" USING btree ("role") WHERE "profiles"."role" = 'admin';--> statement-breakpoint
+CREATE UNIQUE INDEX "regular_sessions_booking_time_unique" ON "regular_sessions" USING btree ("bookingId","scheduledAt");--> statement-breakpoint
+CREATE INDEX "tutor_certificates_status_idx" ON "tutor_certificates" USING btree ("status","submittedAt");--> statement-breakpoint
+CREATE INDEX "tutor_skills_name_idx" ON "tutor_skills" USING btree ("name");--> statement-breakpoint
+CREATE INDEX "user_reports_status_idx" ON "user_reports" USING btree ("status","createdAt");
+
+
+========================================
+FILE: 0001_supabase_auth.sql
+========================================
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint AS c
+    JOIN pg_class AS r ON r.oid = c.conrelid
+    JOIN pg_namespace AS n ON n.oid = r.relnamespace
+    WHERE n.nspname = 'public'
+      AND r.relname = 'profiles'
+      AND c.contype = 'f'
+      AND pg_get_constraintdef(c.oid) LIKE '%REFERENCES auth.users(id)%'
+  ) THEN
+    ALTER TABLE public.profiles
+      ADD CONSTRAINT profiles_id_auth_users_id_fk
+      FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+  END IF;
+END;
+$$;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.email IS NULL OR btrim(NEW.email) = '' THEN
+    RAISE EXCEPTION 'Auth user email is required';
+  END IF;
+
+  INSERT INTO public.profiles (id, name, email, role, account_status)
+  VALUES (
+    NEW.id,
+    COALESCE(NULLIF(NEW.raw_user_meta_data ->> 'name', ''), 'User'),
+    lower(btrim(NEW.email)),
+    'learner',
+    'active'
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+--> statement-breakpoint
+
+CREATE TRIGGER on_auth_user_created
+AFTER INSERT ON auth.users
+FOR EACH ROW
+EXECUTE FUNCTION public.handle_new_auth_user();
+--> statement-breakpoint
+
+INSERT INTO public.profiles (id, name, email, role, account_status)
+SELECT
+  u.id,
+  COALESCE(NULLIF(u.raw_user_meta_data ->> 'name', ''), 'User'),
+  lower(btrim(u.email)),
+  'learner',
+  'active'
+FROM auth.users AS u
+WHERE u.email IS NOT NULL
+  AND btrim(u.email) <> ''
+ON CONFLICT (id) DO NOTHING;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.is_active_profile()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles AS p
+    WHERE p.id = auth.uid()
+      AND p.account_status = 'active'
+  );
+$$;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.is_learner()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles AS p
+    WHERE p.id = auth.uid()
+      AND p.account_status = 'active'
+      AND p.role = 'learner'
+  );
+$$;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.is_tutor()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles AS p
+    WHERE p.id = auth.uid()
+      AND p.account_status = 'active'
+      AND p.role = 'tutor'
+  );
+$$;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.is_designated_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles AS p
+    JOIN auth.users AS u ON u.id = p.id
+    WHERE p.id = auth.uid()
+      AND p.account_status = 'active'
+      AND p.role = 'admin'
+      AND lower(u.email) = 'vidyamitra071@gmail.com'
+  );
+$$;
+--> statement-breakpoint
+
+REVOKE ALL ON FUNCTION public.handle_new_auth_user() FROM PUBLIC;
+--> statement-breakpoint
+
+REVOKE ALL ON FUNCTION public.is_active_profile() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_learner() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_tutor() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_designated_admin() FROM PUBLIC;
+--> statement-breakpoint
+
+GRANT EXECUTE ON FUNCTION public.is_active_profile() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_learner() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_tutor() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_designated_admin() TO authenticated;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.protect_profile_privileged_roles()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  jwt_role text;
+  auth_email text;
+BEGIN
+  jwt_role := COALESCE(auth.jwt() ->> 'role', '');
+
+  SELECT lower(u.email)
+  INTO auth_email
+  FROM auth.users AS u
+  WHERE u.id = NEW.id;
+
+  IF NEW.role = 'admin' THEN
+    IF jwt_role <> 'service_role'
+       OR auth_email IS DISTINCT FROM 'vidyamitra071@gmail.com'
+    THEN
+      RAISE EXCEPTION
+        'Only the designated Admin bootstrap process may assign Admin';
+    END IF;
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+     AND OLD.role = 'admin'
+     AND NEW.role IS DISTINCT FROM 'admin'
+     AND jwt_role <> 'service_role'
+  THEN
+    RAISE EXCEPTION
+      'The designated Admin role cannot be removed through client access';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+
+REVOKE ALL ON FUNCTION public.protect_profile_privileged_roles() FROM PUBLIC;
+--> statement-breakpoint
+
+DROP TRIGGER IF EXISTS protect_profile_privileged_roles ON public.profiles;
+--> statement-breakpoint
+
+CREATE TRIGGER protect_profile_privileged_roles
+BEFORE INSERT OR UPDATE OF role ON public.profiles
+FOR EACH ROW
+EXECUTE FUNCTION public.protect_profile_privileged_roles();
+
+
+========================================
+FILE: 0002_workflow_constraints.sql
+========================================
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_role_check
+  CHECK ("role" IN ('learner', 'tutor', 'admin'));
+--> statement-breakpoint
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_account_status_check
+  CHECK ("account_status" IN ('active', 'suspended', 'deactivated'));
+--> statement-breakpoint
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_account_status_reason_check
+  CHECK (
+    ("account_status" = 'active' AND "account_status_reason" IS NULL)
+    OR (
+      "account_status" IN ('suspended', 'deactivated')
+      AND "account_status_reason" IS NOT NULL
+      AND btrim("account_status_reason") <> ''
+    )
+  );
+--> statement-breakpoint
+ALTER TABLE public.tutor_profiles
+  ADD CONSTRAINT tutor_profiles_hourly_fee_check
+  CHECK ("hourlyFee" IS NULL OR "hourlyFee" >= 0);
+--> statement-breakpoint
+ALTER TABLE public.tutor_profiles
+  ADD CONSTRAINT tutor_profiles_demo_fee_check
+  CHECK ("demoFee" IS NULL OR "demoFee" >= 0);
+--> statement-breakpoint
+ALTER TABLE public.tutor_skills
+  ADD CONSTRAINT tutor_skills_category_check
+  CHECK ("category" IN ('academic', 'programming', 'languages', 'communication', 'music', 'sports', 'arts', 'other'));
+--> statement-breakpoint
+ALTER TABLE public.tutor_certificates
+  ADD CONSTRAINT tutor_certificates_status_check
+  CHECK ("status" IN ('pending', 'approved', 'rejected'));
+--> statement-breakpoint
+ALTER TABLE public.tutor_certificates
+  ADD CONSTRAINT tutor_certificates_size_check
+  CHECK ("sizeBytes" > 0 AND "sizeBytes" <= 5242880);
+--> statement-breakpoint
+ALTER TABLE public.tutor_certificates
+  ADD CONSTRAINT tutor_certificates_review_check
+  CHECK (
+    ("status" = 'pending'
+      AND "rejectionReason" IS NULL
+      AND "reviewedBy" IS NULL
+      AND "reviewedAt" IS NULL)
+    OR ("status" = 'approved'
+      AND "rejectionReason" IS NULL
+      AND "reviewedBy" IS NOT NULL
+      AND "reviewedAt" IS NOT NULL)
+    OR ("status" = 'rejected'
+      AND "rejectionReason" IS NOT NULL
+      AND btrim("rejectionReason") <> ''
+      AND "reviewedBy" IS NOT NULL
+      AND "reviewedAt" IS NOT NULL)
+  );
+--> statement-breakpoint
+ALTER TABLE public.tutor_availability
+  ADD CONSTRAINT tutor_availability_weekday_check
+  CHECK ("weekday" BETWEEN 0 AND 6);
+--> statement-breakpoint
+ALTER TABLE public.tutor_availability
+  ADD CONSTRAINT tutor_availability_time_check
+  CHECK ("startTime" < "endTime");
+--> statement-breakpoint
+ALTER TABLE public.demo_bookings
+  ADD CONSTRAINT demo_bookings_status_check
+  CHECK ("status" IN ('requested', 'confirmed', 'completed', 'cancelled', 'continued', 'not_continued'));
+--> statement-breakpoint
+ALTER TABLE public.demo_bookings
+  ADD CONSTRAINT demo_bookings_fee_check
+  CHECK ("demoFee" >= 0);
+--> statement-breakpoint
+ALTER TABLE public.demo_bookings
+  ADD CONSTRAINT demo_bookings_decision_check
+  CHECK (
+    ("status" IN ('continued', 'not_continued') AND "learnerDecisionAt" IS NOT NULL)
+    OR ("status" NOT IN ('continued', 'not_continued') AND "learnerDecisionAt" IS NULL)
+  );
+--> statement-breakpoint
+ALTER TABLE public.regular_sessions
+  ADD CONSTRAINT regular_sessions_status_check
+  CHECK ("status" IN ('scheduled', 'completed', 'cancelled'));
+--> statement-breakpoint
+ALTER TABLE public.user_reports
+  ADD CONSTRAINT user_reports_category_check
+  CHECK ("category" IN ('misleading_profile', 'suspicious_certificate', 'harassment', 'spam', 'fee_dispute', 'inappropriate_content', 'fraud', 'other'));
+--> statement-breakpoint
+ALTER TABLE public.user_reports
+  ADD CONSTRAINT user_reports_status_check
+  CHECK ("status" IN ('pending', 'under_review', 'resolved', 'rejected'));
+
+
+========================================
+FILE: 0003_rls_policies.sql
+========================================
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.learner_profiles ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.tutor_profiles ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.tutor_skills ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.tutor_certificates ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.tutor_availability ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.tutor_unavailable_dates ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.tutor_favorites ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.demo_bookings ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.regular_sessions ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.user_reports ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.contact_settings ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.contact_submissions ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.admin_audit_log ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+DROP POLICY IF EXISTS profiles_own_read ON public.profiles;
+--> statement-breakpoint
+CREATE POLICY profiles_own_read ON public.profiles
+FOR SELECT USING (
+  public.is_active_profile()
+  AND id = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS profiles_admin_read ON public.profiles;
+--> statement-breakpoint
+CREATE POLICY profiles_admin_read ON public.profiles
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+DROP POLICY IF EXISTS learner_profiles_own_access ON public.learner_profiles;
+--> statement-breakpoint
+CREATE POLICY learner_profiles_own_access ON public.learner_profiles
+FOR ALL USING (
+  public.is_learner()
+  AND "userId" = auth.uid()
+) WITH CHECK (
+  public.is_learner()
+  AND "userId" = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS learner_profiles_admin_read ON public.learner_profiles;
+--> statement-breakpoint
+CREATE POLICY learner_profiles_admin_read ON public.learner_profiles
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_profiles_owner_access ON public.tutor_profiles;
+--> statement-breakpoint
+CREATE POLICY tutor_profiles_owner_access ON public.tutor_profiles
+FOR ALL USING (
+  public.is_tutor()
+  AND "userId" = auth.uid()
+) WITH CHECK (
+  public.is_tutor()
+  AND "userId" = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_profiles_public_read ON public.tutor_profiles;
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_profiles_admin_read ON public.tutor_profiles;
+--> statement-breakpoint
+CREATE POLICY tutor_profiles_admin_read ON public.tutor_profiles
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_skills_owner_access ON public.tutor_skills;
+--> statement-breakpoint
+CREATE POLICY tutor_skills_owner_access ON public.tutor_skills
+FOR ALL USING (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+) WITH CHECK (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_certificates_owner_read ON public.tutor_certificates;
+--> statement-breakpoint
+CREATE POLICY tutor_certificates_owner_read ON public.tutor_certificates
+FOR SELECT USING (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_certificates_owner_insert ON public.tutor_certificates;
+--> statement-breakpoint
+CREATE POLICY tutor_certificates_owner_insert ON public.tutor_certificates
+FOR INSERT WITH CHECK (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+  AND "status" = 'pending'
+  AND "rejectionReason" IS NULL
+  AND "reviewedBy" IS NULL
+  AND "reviewedAt" IS NULL
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_certificates_admin_read ON public.tutor_certificates;
+--> statement-breakpoint
+CREATE POLICY tutor_certificates_admin_read ON public.tutor_certificates
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.prevent_tutor_certificate_self_review()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  authorized_admin_id uuid;
+  certificate_operation text;
+BEGIN
+  certificate_operation :=
+    COALESCE(current_setting('vidyamitra.certificate_operation', true), '');
+
+  IF NEW.status IS NOT DISTINCT FROM OLD.status
+     AND NEW."reviewedBy" IS NOT DISTINCT FROM OLD."reviewedBy"
+     AND NEW."reviewedAt" IS NOT DISTINCT FROM OLD."reviewedAt"
+     AND NEW."rejectionReason" IS NOT DISTINCT FROM OLD."rejectionReason"
+  THEN
+    RETURN NEW;
+  END IF;
+
+  IF auth.uid() IS NOT NULL THEN
+    IF NOT public.is_designated_admin()
+       OR NEW."reviewedBy" IS DISTINCT FROM auth.uid()
+    THEN
+      RAISE EXCEPTION 'Only the designated Admin may change certificate review metadata';
+    END IF;
+  ELSE
+    authorized_admin_id :=
+      NULLIF(current_setting('vidyamitra.authorized_admin_id', true), '')::uuid;
+
+    IF authorized_admin_id IS NULL
+       OR certificate_operation NOT IN ('review', 'correction')
+    THEN
+      RAISE EXCEPTION 'Explicit certificate Admin authorization is required';
+    END IF;
+
+    IF NEW."reviewedBy" IS DISTINCT FROM authorized_admin_id THEN
+      RAISE EXCEPTION 'Certificate reviewer must match the authorized Admin';
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.profiles AS p
+      JOIN auth.users AS u ON u.id = p.id
+      WHERE p.id = authorized_admin_id
+        AND p.role = 'admin'
+        AND p.account_status = 'active'
+        AND lower(u.email) = 'vidyamitra071@gmail.com'
+    ) THEN
+      RAISE EXCEPTION 'Authorized reviewer is not the designated Admin';
+    END IF;
+  END IF;
+
+  IF OLD.status IN ('approved', 'rejected')
+  THEN
+    IF auth.uid() IS NOT NULL THEN
+      RAISE EXCEPTION 'Normal review cannot modify terminal certificate records';
+    END IF;
+
+    IF certificate_operation IS DISTINCT FROM 'correction' THEN
+      RAISE EXCEPTION 'Only explicit correction can modify terminal certificate records';
+    END IF;
+  END IF;
+
+  IF NEW.status IS DISTINCT FROM OLD.status THEN
+    IF OLD.status = 'pending'
+       AND NEW.status NOT IN ('approved', 'rejected')
+    THEN
+      RAISE EXCEPTION 'Invalid certificate review transition';
+    END IF;
+
+    IF NEW.status = 'rejected'
+       AND (NEW."rejectionReason" IS NULL OR btrim(NEW."rejectionReason") = '')
+    THEN
+      RAISE EXCEPTION 'A rejection reason is required';
+    END IF;
+
+    IF NEW.status = 'approved'
+       AND NEW."rejectionReason" IS NOT NULL
+    THEN
+      RAISE EXCEPTION 'Approved certificates cannot have a rejection reason';
+    END IF;
+  END IF;
+
+  IF NEW."reviewedBy" IS NULL OR NEW."reviewedAt" IS NULL THEN
+    RAISE EXCEPTION 'Certificate review metadata is required';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS prevent_tutor_certificate_self_review ON public.tutor_certificates;
+--> statement-breakpoint
+CREATE TRIGGER prevent_tutor_certificate_self_review
+BEFORE UPDATE ON public.tutor_certificates
+FOR EACH ROW EXECUTE FUNCTION public.prevent_tutor_certificate_self_review();
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.prevent_tutor_certificate_self_review() FROM PUBLIC;
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_availability_public_read ON public.tutor_availability;
+--> statement-breakpoint
+CREATE POLICY tutor_availability_public_read ON public.tutor_availability
+FOR SELECT USING (
+  EXISTS (
+    SELECT 1
+    FROM public.tutor_profiles AS tp
+    JOIN public.profiles AS p ON p.id = tp."userId"
+    WHERE tp."userId" = "tutorId"
+      AND tp."profilePublished" = TRUE
+      AND p.role = 'tutor'
+      AND p.account_status = 'active'
+  )
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_availability_owner_access ON public.tutor_availability;
+--> statement-breakpoint
+CREATE POLICY tutor_availability_owner_access ON public.tutor_availability
+FOR ALL USING (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+) WITH CHECK (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_unavailable_owner_access ON public.tutor_unavailable_dates;
+--> statement-breakpoint
+CREATE POLICY tutor_unavailable_owner_access ON public.tutor_unavailable_dates
+FOR ALL USING (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+) WITH CHECK (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS tutor_favorites_learner_access ON public.tutor_favorites;
+--> statement-breakpoint
+CREATE POLICY tutor_favorites_learner_access ON public.tutor_favorites
+FOR ALL USING (
+  public.is_learner()
+  AND "learnerId" = auth.uid()
+) WITH CHECK (
+  public.is_learner()
+  AND "learnerId" = auth.uid()
+  AND EXISTS (
+    SELECT 1
+    FROM public.tutor_profiles AS tp
+    JOIN public.profiles AS p ON p.id = tp."userId"
+    WHERE tp."userId" = "tutorId"
+      AND tp."profilePublished" = TRUE
+      AND p.role = 'tutor'
+      AND p.account_status = 'active'
+  )
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS demo_bookings_participant_read ON public.demo_bookings;
+--> statement-breakpoint
+CREATE POLICY demo_bookings_participant_read ON public.demo_bookings
+FOR SELECT USING (
+  public.is_active_profile()
+  AND ("learnerId" = auth.uid() OR "tutorId" = auth.uid())
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS demo_bookings_admin_read ON public.demo_bookings;
+--> statement-breakpoint
+CREATE POLICY demo_bookings_admin_read ON public.demo_bookings
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+DROP POLICY IF EXISTS demo_bookings_learner_insert ON public.demo_bookings;
+--> statement-breakpoint
+CREATE POLICY demo_bookings_learner_insert ON public.demo_bookings
+FOR INSERT WITH CHECK (
+  public.is_learner()
+  AND "learnerId" = auth.uid()
+  AND "status" = 'requested'
+  AND "scheduledAt" IS NOT NULL
+  AND "learnerDecisionAt" IS NULL
+  AND "demoFee" >= 0
+  AND EXISTS (
+    SELECT 1
+    FROM public.tutor_profiles AS tp
+    JOIN public.profiles AS p ON p.id = tp."userId"
+    WHERE tp."userId" = "tutorId"
+      AND tp."profilePublished" = TRUE
+      AND p.role = 'tutor'
+      AND p.account_status = 'active'
+  )
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS demo_bookings_learner_update ON public.demo_bookings;
+--> statement-breakpoint
+CREATE POLICY demo_bookings_learner_update ON public.demo_bookings
+FOR UPDATE USING (
+  public.is_learner()
+  AND "learnerId" = auth.uid()
+) WITH CHECK (
+  public.is_learner()
+  AND "learnerId" = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS demo_bookings_tutor_update ON public.demo_bookings;
+--> statement-breakpoint
+CREATE POLICY demo_bookings_tutor_update ON public.demo_bookings
+FOR UPDATE USING (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+) WITH CHECK (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+);
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.prevent_invalid_demo_booking_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  authorized_actor_id uuid;
+  caller_profile public.profiles%ROWTYPE;
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW."learnerId" IS DISTINCT FROM OLD."learnerId"
+     OR NEW."tutorId" IS DISTINCT FROM OLD."tutorId"
+     OR NEW."scheduledAt" IS DISTINCT FROM OLD."scheduledAt"
+     OR NEW."demoFee" IS DISTINCT FROM OLD."demoFee"
+     OR NEW."createdAt" IS DISTINCT FROM OLD."createdAt"
+  THEN
+    RAISE EXCEPTION 'Demo booking identity, schedule and fee cannot be changed';
+  END IF;
+
+  IF auth.uid() IS NOT NULL THEN
+    authorized_actor_id := auth.uid();
+  ELSE
+    authorized_actor_id :=
+      NULLIF(current_setting('vidyamitra.actor_id', true), '')::uuid;
+  END IF;
+
+  IF authorized_actor_id IS NULL THEN
+    RAISE EXCEPTION 'An authorized application actor is required';
+  END IF;
+
+  SELECT * INTO caller_profile
+  FROM public.profiles
+  WHERE id = authorized_actor_id;
+
+  IF caller_profile.account_status IS DISTINCT FROM 'active' THEN
+    RAISE EXCEPTION 'Inactive account';
+  END IF;
+
+  IF caller_profile.role = 'learner' AND OLD."learnerId" = authorized_actor_id THEN
+    IF OLD.status = 'requested' AND NEW.status = 'cancelled' THEN
+      IF NEW."learnerDecisionAt" IS DISTINCT FROM OLD."learnerDecisionAt" THEN
+        RAISE EXCEPTION 'Learner decision timestamp is invalid';
+      END IF;
+    ELSIF OLD.status = 'confirmed' AND NEW.status = 'cancelled' THEN
+      IF NEW."learnerDecisionAt" IS DISTINCT FROM OLD."learnerDecisionAt" THEN
+        RAISE EXCEPTION 'Learner decision timestamp is invalid';
+      END IF;
+    ELSIF OLD.status = 'completed'
+          AND NEW.status = 'continued'
+          AND NEW."learnerDecisionAt" IS NOT NULL THEN
+      NULL;
+    ELSIF OLD.status = 'completed'
+          AND NEW.status = 'not_continued'
+          AND NEW."learnerDecisionAt" IS NOT NULL THEN
+      NULL;
+    ELSE
+      RAISE EXCEPTION 'Invalid learner booking status transition';
+    END IF;
+  ELSIF caller_profile.role = 'tutor' AND OLD."tutorId" = authorized_actor_id THEN
+    IF OLD.status = 'requested' AND NEW.status = 'confirmed' THEN
+      NULL;
+    ELSIF OLD.status = 'requested' AND NEW.status = 'cancelled' THEN
+      NULL;
+    ELSIF OLD.status = 'confirmed' AND NEW.status IN ('completed', 'cancelled') THEN
+      NULL;
+    ELSE
+      RAISE EXCEPTION 'Invalid tutor booking status transition';
+    END IF;
+  ELSE
+    RAISE EXCEPTION 'Caller is not an active booking participant';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS prevent_invalid_demo_booking_update ON public.demo_bookings;
+--> statement-breakpoint
+CREATE TRIGGER prevent_invalid_demo_booking_update
+BEFORE UPDATE ON public.demo_bookings
+FOR EACH ROW EXECUTE FUNCTION public.prevent_invalid_demo_booking_update();
+--> statement-breakpoint
+DROP POLICY IF EXISTS regular_sessions_participant_read ON public.regular_sessions;
+--> statement-breakpoint
+CREATE POLICY regular_sessions_participant_read ON public.regular_sessions
+FOR SELECT USING (
+  public.is_active_profile()
+  AND EXISTS (
+    SELECT 1
+    FROM public.demo_bookings AS b
+    WHERE b.id = "bookingId"
+      AND b.status = 'continued'
+      AND (b."learnerId" = auth.uid() OR b."tutorId" = auth.uid())
+  )
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS regular_sessions_participant_insert ON public.regular_sessions;
+--> statement-breakpoint
+CREATE POLICY regular_sessions_participant_insert ON public.regular_sessions
+FOR INSERT WITH CHECK (
+  public.is_active_profile()
+  AND "status" = 'scheduled'
+  AND "scheduledAt" > NOW()
+  AND EXISTS (
+    SELECT 1
+    FROM public.demo_bookings AS b
+    WHERE b.id = "bookingId"
+      AND b.status = 'continued'
+      AND (b."learnerId" = auth.uid() OR b."tutorId" = auth.uid())
+      AND EXISTS (
+        SELECT 1
+        FROM public.profiles AS p
+        WHERE p.id = auth.uid()
+          AND p.account_status = 'active'
+          AND p.role IN ('learner', 'tutor')
+      )
+  )
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS regular_sessions_participant_update ON public.regular_sessions;
+--> statement-breakpoint
+CREATE POLICY regular_sessions_participant_update ON public.regular_sessions
+FOR UPDATE USING (
+  public.is_active_profile()
+  AND EXISTS (
+    SELECT 1
+    FROM public.demo_bookings AS b
+    WHERE b.id = "bookingId"
+      AND b.status = 'continued'
+      AND (b."learnerId" = auth.uid() OR b."tutorId" = auth.uid())
+  )
+) WITH CHECK (
+  public.is_active_profile()
+  AND EXISTS (
+    SELECT 1
+    FROM public.demo_bookings AS b
+    WHERE b.id = "bookingId"
+      AND b.status = 'continued'
+      AND (b."learnerId" = auth.uid() OR b."tutorId" = auth.uid())
+  )
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS regular_sessions_admin_read ON public.regular_sessions;
+--> statement-breakpoint
+CREATE POLICY regular_sessions_admin_read ON public.regular_sessions
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.prevent_regular_session_invalid_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  authorized_actor_id uuid;
+  booking record;
+  caller_profile public.profiles%ROWTYPE;
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW."bookingId" IS DISTINCT FROM OLD."bookingId"
+     OR NEW."createdAt" IS DISTINCT FROM OLD."createdAt"
+  THEN
+    RAISE EXCEPTION 'Regular session id, bookingId and createdAt cannot be changed';
+  END IF;
+
+  IF auth.uid() IS NOT NULL THEN
+    authorized_actor_id := auth.uid();
+  ELSE
+    authorized_actor_id :=
+      NULLIF(current_setting('vidyamitra.actor_id', true), '')::uuid;
+  END IF;
+
+  IF authorized_actor_id IS NULL THEN
+    RAISE EXCEPTION 'An authorized application actor is required';
+  END IF;
+
+  SELECT b."learnerId", b."tutorId", b.status
+  INTO booking
+  FROM public.demo_bookings AS b
+  WHERE b.id = NEW."bookingId";
+
+  IF booking.status IS DISTINCT FROM 'continued'
+     OR (
+       booking."learnerId" <> authorized_actor_id
+       AND booking."tutorId" <> authorized_actor_id
+     )
+  THEN
+    RAISE EXCEPTION 'Caller is not an active participant';
+  END IF;
+
+  SELECT * INTO caller_profile
+  FROM public.profiles
+  WHERE id = authorized_actor_id;
+
+  IF caller_profile.id IS NULL
+     OR caller_profile.account_status IS DISTINCT FROM 'active'
+     OR caller_profile.role NOT IN ('learner', 'tutor')
+  THEN
+    RAISE EXCEPTION 'Inactive or unauthorized account';
+  END IF;
+
+  IF OLD.status = 'scheduled'
+     AND NEW.status = 'scheduled'
+     AND NEW."scheduledAt" <= NOW()
+  THEN
+    RAISE EXCEPTION 'Scheduled regular sessions must remain in the future';
+  END IF;
+
+  IF OLD.status IN ('completed', 'cancelled') THEN
+    IF NEW.status IS DISTINCT FROM OLD.status THEN
+      RAISE EXCEPTION 'Terminal regular session status cannot change';
+    END IF;
+    IF NEW."scheduledAt" IS DISTINCT FROM OLD."scheduledAt" THEN
+      RAISE EXCEPTION 'Terminal regular session time cannot change';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF OLD.status <> 'scheduled'
+     OR NEW.status NOT IN ('completed', 'cancelled')
+  THEN
+    RAISE EXCEPTION 'Invalid regular session status transition';
+  END IF;
+
+  IF NEW.status = 'completed'
+     AND NOT (
+       caller_profile.role = 'tutor'
+       AND booking."tutorId" = authorized_actor_id
+     )
+  THEN
+    RAISE EXCEPTION 'Only the tutor can complete a regular session';
+  END IF;
+
+  IF NEW.status = 'completed'
+     AND NEW."scheduledAt" > NOW()
+  THEN
+    RAISE EXCEPTION 'A future regular session cannot be completed';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS regular_sessions_validate_update ON public.regular_sessions;
+--> statement-breakpoint
+CREATE TRIGGER regular_sessions_validate_update
+BEFORE UPDATE ON public.regular_sessions
+FOR EACH ROW EXECUTE FUNCTION public.prevent_regular_session_invalid_update();
+--> statement-breakpoint
+DROP POLICY IF EXISTS messages_participant_read ON public.messages;
+--> statement-breakpoint
+CREATE POLICY messages_participant_read ON public.messages
+FOR SELECT USING (
+  public.is_active_profile()
+  AND ("senderId" = auth.uid() OR "recipientId" = auth.uid())
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS messages_sender_insert ON public.messages;
+--> statement-breakpoint
+CREATE POLICY messages_sender_insert ON public.messages
+FOR INSERT WITH CHECK (
+  public.is_active_profile()
+  AND "senderId" = auth.uid()
+  AND EXISTS (
+    SELECT 1
+    FROM public.demo_bookings AS b
+    WHERE b.id = "bookingId"
+      AND b.status IN ('confirmed', 'completed', 'continued', 'not_continued')
+      AND (
+        ("senderId" = b."learnerId" AND "recipientId" = b."tutorId")
+        OR ("senderId" = b."tutorId" AND "recipientId" = b."learnerId")
+      )
+  )
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS user_reports_owner_read ON public.user_reports;
+--> statement-breakpoint
+CREATE POLICY user_reports_owner_read ON public.user_reports
+FOR SELECT USING (
+  public.is_active_profile()
+  AND "reporterId" = auth.uid()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS user_reports_owner_insert ON public.user_reports;
+--> statement-breakpoint
+CREATE POLICY user_reports_owner_insert ON public.user_reports
+FOR INSERT WITH CHECK (
+  public.is_active_profile()
+  AND "reporterId" = auth.uid()
+  AND "reporterId" <> "reportedUserId"
+  AND "status" = 'pending'
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS user_reports_admin_read ON public.user_reports;
+--> statement-breakpoint
+CREATE POLICY user_reports_admin_read ON public.user_reports
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+DROP POLICY IF EXISTS contact_settings_public_read ON public.contact_settings;
+--> statement-breakpoint
+CREATE POLICY contact_settings_public_read ON public.contact_settings
+FOR SELECT USING (TRUE);
+--> statement-breakpoint
+DROP POLICY IF EXISTS contact_settings_admin_access ON public.contact_settings;
+--> statement-breakpoint
+CREATE POLICY contact_settings_admin_access ON public.contact_settings
+FOR ALL USING (public.is_designated_admin())
+WITH CHECK (public.is_designated_admin());
+--> statement-breakpoint
+DROP POLICY IF EXISTS contact_submissions_public_insert ON public.contact_submissions;
+--> statement-breakpoint
+CREATE POLICY contact_submissions_public_insert ON public.contact_submissions
+FOR INSERT WITH CHECK (TRUE);
+--> statement-breakpoint
+DROP POLICY IF EXISTS contact_submissions_admin_read ON public.contact_submissions;
+--> statement-breakpoint
+CREATE POLICY contact_submissions_admin_read ON public.contact_submissions
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+DROP POLICY IF EXISTS admin_audit_log_admin_read ON public.admin_audit_log;
+--> statement-breakpoint
+CREATE POLICY admin_audit_log_admin_read ON public.admin_audit_log
+FOR SELECT USING (public.is_designated_admin());
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.check_tutor_skill_authorization()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  authorized_actor_id uuid;
+  tutor_id uuid;
+  tutor_profile record;
+  designated_admin boolean;
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    authorized_actor_id := auth.uid();
+    designated_admin := public.is_designated_admin();
+  ELSE
+    authorized_actor_id :=
+      NULLIF(current_setting('vidyamitra.actor_id', true), '')::uuid;
+    designated_admin :=
+      authorized_actor_id IS NOT NULL
+      AND EXISTS (
+        SELECT 1
+        FROM public.profiles AS p
+        JOIN auth.users AS u ON u.id = p.id
+        WHERE p.id = authorized_actor_id
+          AND p.role = 'admin'
+          AND p.account_status = 'active'
+          AND lower(u.email) = 'vidyamitra071@gmail.com'
+      );
+  END IF;
+
+  IF authorized_actor_id IS NULL THEN
+    RAISE EXCEPTION 'An authorized tutor actor is required';
+  END IF;
+
+  tutor_id := CASE
+    WHEN TG_OP = 'DELETE' THEN OLD."tutorId"
+    ELSE NEW."tutorId"
+  END;
+
+  SELECT p.id, p.role, p.account_status
+  INTO tutor_profile
+  FROM public.profiles AS p
+  WHERE p.id = tutor_id;
+
+  IF tutor_profile.id IS NULL
+     OR tutor_profile.role IS DISTINCT FROM 'tutor'
+     OR tutor_profile.account_status IS DISTINCT FROM 'active'
+  THEN
+    RAISE EXCEPTION 'The target tutor profile must be active';
+  END IF;
+
+  IF NOT designated_admin
+     AND tutor_id IS DISTINCT FROM authorized_actor_id
+  THEN
+    RAISE EXCEPTION 'Tutors cannot modify another tutor''s skills';
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+     AND OLD."tutorId" IS DISTINCT FROM NEW."tutorId"
+  THEN
+    RAISE EXCEPTION 'Tutor skill ownership cannot be changed';
+  END IF;
+
+  IF TG_OP IN ('INSERT', 'UPDATE')
+     AND NEW.category = 'academic'
+  THEN
+    IF EXISTS (
+      SELECT 1
+      FROM public.tutor_profiles AS tp
+      WHERE tp."userId" = NEW."tutorId"
+        AND tp."profilePublished" = TRUE
+    ) THEN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM public.tutor_certificates AS c
+        WHERE c."tutorId" = NEW."tutorId"
+          AND c.status = 'approved'
+      ) THEN
+        RAISE EXCEPTION 'Published academic profiles require an approved certificate';
+      END IF;
+    END IF;
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS check_tutor_skill_authorization_insert ON public.tutor_skills;
+--> statement-breakpoint
+CREATE TRIGGER check_tutor_skill_authorization_insert
+BEFORE INSERT ON public.tutor_skills
+FOR EACH ROW
+EXECUTE FUNCTION public.check_tutor_skill_authorization();
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS check_tutor_skill_authorization_update ON public.tutor_skills;
+--> statement-breakpoint
+CREATE TRIGGER check_tutor_skill_authorization_update
+BEFORE UPDATE ON public.tutor_skills
+FOR EACH ROW
+EXECUTE FUNCTION public.check_tutor_skill_authorization();
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS check_tutor_skill_authorization_delete ON public.tutor_skills;
+--> statement-breakpoint
+CREATE TRIGGER check_tutor_skill_authorization_delete
+BEFORE DELETE ON public.tutor_skills
+FOR EACH ROW
+EXECUTE FUNCTION public.check_tutor_skill_authorization();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.revalidate_published_tutor_after_skill_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  tutor_id uuid;
+BEGIN
+  tutor_id := CASE
+    WHEN TG_OP = 'DELETE' THEN OLD."tutorId"
+    ELSE NEW."tutorId"
+  END;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.tutor_skills AS s
+    WHERE s."tutorId" = tutor_id
+      AND s.category = 'academic'
+  ) THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.tutor_certificates AS c
+      WHERE c."tutorId" = tutor_id
+        AND c.status = 'approved'
+    ) THEN
+      UPDATE public.tutor_profiles
+      SET "profilePublished" = FALSE,
+          "updatedAt" = NOW()
+      WHERE "userId" = tutor_id
+        AND "profilePublished" = TRUE;
+    END IF;
+  END IF;
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS revalidate_published_tutor_after_skill_change
+ON public.tutor_skills;
+--> statement-breakpoint
+CREATE TRIGGER revalidate_published_tutor_after_skill_change
+AFTER INSERT OR UPDATE OR DELETE ON public.tutor_skills
+FOR EACH ROW
+EXECUTE FUNCTION public.revalidate_published_tutor_after_skill_change();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.prevent_unverified_tutor_publication()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  authorized_actor_id uuid;
+BEGIN
+  IF NEW."profilePublished" IS DISTINCT FROM TRUE THEN
+    RETURN NEW;
+  END IF;
+
+  IF auth.uid() IS NOT NULL THEN
+    authorized_actor_id := auth.uid();
+  ELSE
+    authorized_actor_id :=
+      NULLIF(
+        current_setting('vidyamitra.actor_id', true),
+        ''
+      )::uuid;
+  END IF;
+
+  IF authorized_actor_id IS NULL
+     OR authorized_actor_id IS DISTINCT FROM NEW."userId"
+  THEN
+    RAISE EXCEPTION 'Authorized tutor ownership is required';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.profiles AS p
+    WHERE p.id = NEW."userId"
+      AND p.role = 'tutor'
+      AND p.account_status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Only active tutors may publish profiles';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.tutor_skills AS s
+    WHERE s."tutorId" = NEW."userId"
+      AND s.category = 'academic'
+  ) THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.tutor_certificates AS c
+      WHERE c."tutorId" = NEW."userId"
+        AND c.status = 'approved'
+    ) THEN
+      RAISE EXCEPTION 'An approved certificate is required for an academic tutor profile';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS prevent_unverified_tutor_publication ON public.tutor_profiles;
+--> statement-breakpoint
+CREATE TRIGGER prevent_unverified_tutor_publication
+BEFORE INSERT OR UPDATE OF "profilePublished"
+ON public.tutor_profiles
+FOR EACH ROW
+EXECUTE FUNCTION public.prevent_unverified_tutor_publication();
+--> statement-breakpoint
+REVOKE ALL ON public.tutor_profiles FROM PUBLIC, anon, authenticated;
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.tutor_profiles TO authenticated;
+--> statement-breakpoint
+CREATE OR REPLACE VIEW public.public_tutor_profiles
+WITH (security_invoker = false, security_barrier = true) AS
+SELECT
+  tp."userId",
+  tp.headline,
+  tp.bio,
+  tp.city,
+  tp."yearsExperience",
+  tp."hourlyFee",
+  tp."demoFee",
+  tp.timezone,
+  tp."profilePublished"
+FROM public.tutor_profiles AS tp
+JOIN public.profiles AS p ON p.id = tp."userId"
+WHERE tp."profilePublished" = TRUE
+  AND p.role = 'tutor'
+  AND p.account_status = 'active';
+--> statement-breakpoint
+REVOKE ALL ON public.public_tutor_profiles FROM PUBLIC, anon, authenticated;
+--> statement-breakpoint
+GRANT SELECT ON public.public_tutor_profiles TO anon, authenticated;
+--> statement-breakpoint
+REVOKE ALL ON TABLE
+  public.profiles,
+  public.learner_profiles,
+  public.tutor_profiles,
+  public.tutor_skills,
+  public.tutor_certificates,
+  public.tutor_availability,
+  public.tutor_unavailable_dates,
+  public.tutor_favorites,
+  public.demo_bookings,
+  public.regular_sessions,
+  public.messages,
+  public.user_reports,
+  public.contact_settings,
+  public.contact_submissions,
+  public.admin_audit_log
+FROM PUBLIC, anon;
+--> statement-breakpoint
+GRANT SELECT ON public.tutor_availability, public.contact_settings
+TO anon;
+--> statement-breakpoint
+GRANT INSERT ON public.contact_submissions TO anon;
+--> statement-breakpoint
+REVOKE ALL ON TABLE
+  public.profiles,
+  public.learner_profiles,
+  public.tutor_profiles,
+  public.tutor_skills,
+  public.tutor_certificates,
+  public.tutor_availability,
+  public.tutor_unavailable_dates,
+  public.tutor_favorites,
+  public.demo_bookings,
+  public.regular_sessions,
+  public.messages,
+  public.user_reports,
+  public.contact_settings,
+  public.contact_submissions,
+  public.admin_audit_log
+FROM authenticated;
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  public.profiles,
+  public.learner_profiles,
+  public.tutor_profiles,
+  public.tutor_skills,
+  public.tutor_certificates,
+  public.tutor_availability,
+  public.tutor_unavailable_dates,
+  public.tutor_favorites,
+  public.demo_bookings,
+  public.regular_sessions,
+  public.messages,
+  public.user_reports,
+  public.contact_settings,
+  public.contact_submissions,
+  public.admin_audit_log
+TO authenticated;
+--> statement-breakpoint
+GRANT ALL ON TABLE
+  public.profiles,
+  public.learner_profiles,
+  public.tutor_profiles,
+  public.tutor_skills,
+  public.tutor_certificates,
+  public.tutor_availability,
+  public.tutor_unavailable_dates,
+  public.tutor_favorites,
+  public.demo_bookings,
+  public.regular_sessions,
+  public.messages,
+  public.user_reports,
+  public.contact_settings,
+  public.contact_submissions,
+  public.admin_audit_log
+TO service_role;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.prevent_invalid_demo_booking_update() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.prevent_regular_session_invalid_update() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.check_tutor_skill_authorization() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.revalidate_published_tutor_after_skill_change() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.prevent_unverified_tutor_publication() FROM PUBLIC;
+
+
+========================================
+FILE: 0004_private_storage.sql
+========================================
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES
+  ('certificates', 'certificates', FALSE, 5242880, ARRAY['application/pdf', 'image/jpeg', 'image/png']),
+  ('report-evidence', 'report-evidence', FALSE, 5242880, ARRAY['application/pdf', 'image/jpeg', 'image/png'])
+ON CONFLICT (id) DO UPDATE
+  SET public = FALSE,
+      file_size_limit = EXCLUDED.file_size_limit,
+      allowed_mime_types = EXCLUDED.allowed_mime_types;
+--> statement-breakpoint
+DROP POLICY IF EXISTS certificates_owner_read ON storage.objects;
+--> statement-breakpoint
+CREATE POLICY certificates_owner_read ON storage.objects
+FOR SELECT USING (
+  bucket_id = 'certificates'
+  AND public.is_tutor()
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS certificates_owner_upload ON storage.objects;
+--> statement-breakpoint
+CREATE POLICY certificates_owner_upload ON storage.objects
+FOR INSERT WITH CHECK (
+  bucket_id = 'certificates'
+  AND public.is_tutor()
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS certificates_admin_read ON storage.objects;
+--> statement-breakpoint
+CREATE POLICY certificates_admin_read ON storage.objects
+FOR SELECT USING (
+  bucket_id = 'certificates'
+  AND public.is_designated_admin()
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS report_evidence_owner_upload ON storage.objects;
+--> statement-breakpoint
+CREATE POLICY report_evidence_owner_upload ON storage.objects
+FOR INSERT WITH CHECK (
+  bucket_id = 'report-evidence'
+  AND public.is_active_profile()
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+--> statement-breakpoint
+DROP POLICY IF EXISTS report_evidence_admin_read ON storage.objects;
+--> statement-breakpoint
+CREATE POLICY report_evidence_admin_read ON storage.objects
+FOR SELECT USING (
+  bucket_id = 'report-evidence'
+  AND public.is_designated_admin()
+);
+
+
+========================================
+FILE: 0005_security_remediation.sql
+========================================
+-- ============================================================
+-- VidyaMitra Security Remediation
+-- Migration 0005
+--
+-- Application database operations use the trusted Drizzle
+-- PostgreSQL connection. Supabase service_role is restricted
+-- to the operations required by the admin bootstrap process
+-- and private Storage workflows.
+-- ============================================================
+
+
+-- ============================================================
+-- 1. Correct tutor certificate INSERT policy
+-- ============================================================
+
+DROP POLICY IF EXISTS tutor_certificates_own_insert
+ON public.tutor_certificates;
+--> statement-breakpoint
+
+DROP POLICY IF EXISTS tutor_certificates_owner_insert
+ON public.tutor_certificates;
+--> statement-breakpoint
+
+CREATE POLICY tutor_certificates_owner_insert
+ON public.tutor_certificates
+FOR INSERT
+WITH CHECK (
+  public.is_tutor()
+  AND "tutorId" = auth.uid()
+  AND "status" = 'pending'
+  AND "rejectionReason" IS NULL
+  AND "reviewedBy" IS NULL
+  AND "reviewedAt" IS NULL
+);
+--> statement-breakpoint
+
+
+-- ============================================================
+-- 2. Protect certificate INSERT operations
+--
+-- Supabase JWT identity is preferred when available.
+-- Otherwise, the Next.js API supplies transaction-local actor
+-- context after independently authenticating and authorizing
+-- the tutor.
+--
+-- The custom GUC is NOT an independent identity proof.
+-- ============================================================
+
+CREATE OR REPLACE FUNCTION public.protect_tutor_certificate_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+  actor_id uuid;
+BEGIN
+  IF NEW."status" IS DISTINCT FROM 'pending'
+     OR NEW."rejectionReason" IS NOT NULL
+     OR NEW."reviewedBy" IS NOT NULL
+     OR NEW."reviewedAt" IS NOT NULL
+  THEN
+    RAISE EXCEPTION
+      'Certificates must be inserted pending and without review metadata';
+  END IF;
+
+  IF auth.uid() IS NOT NULL THEN
+    actor_id := auth.uid();
+  ELSE
+    actor_id := NULLIF(
+      current_setting('vidyamitra.actor_id', true),
+      ''
+    )::uuid;
+  END IF;
+
+  IF actor_id IS NULL OR actor_id <> NEW."tutorId" THEN
+    RAISE EXCEPTION
+      'Only the authenticated tutor owner can insert a certificate';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.profiles AS p
+    WHERE p.id = actor_id
+      AND p.id = NEW."tutorId"
+      AND p.role = 'tutor'
+      AND p.account_status = 'active'
+  ) THEN
+    RAISE EXCEPTION
+      'Only the active tutor owner can insert a certificate';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+
+DROP TRIGGER IF EXISTS protect_tutor_certificate_insert
+ON public.tutor_certificates;
+--> statement-breakpoint
+
+CREATE TRIGGER protect_tutor_certificate_insert
+BEFORE INSERT ON public.tutor_certificates
+FOR EACH ROW
+EXECUTE FUNCTION public.protect_tutor_certificate_insert();
+--> statement-breakpoint
+
+
+-- ============================================================
+-- 3. Prevent direct public contact submissions
+--
+-- Contact submissions must go through the Next.js server API.
+-- ============================================================
+
+DROP POLICY IF EXISTS contact_submissions_public_insert
+ON public.contact_submissions;
+--> statement-breakpoint
+
+REVOKE INSERT ON TABLE public.contact_submissions
+FROM PUBLIC, anon, authenticated;
+--> statement-breakpoint
+
+
+-- ============================================================
+-- 4. Restrict direct application-table access
+--
+-- Drizzle uses the trusted PostgreSQL connection.
+-- Supabase service_role is not used for application-table CRUD
+-- except the explicitly restricted admin bootstrap operations.
+-- ============================================================
+
+REVOKE ALL ON TABLE
+  public.profiles,
+  public.learner_profiles,
+  public.tutor_profiles,
+  public.tutor_skills,
+  public.tutor_certificates,
+  public.tutor_availability,
+  public.tutor_unavailable_dates,
+  public.tutor_favorites,
+  public.demo_bookings,
+  public.regular_sessions,
+  public.messages,
+  public.user_reports,
+  public.contact_settings,
+  public.contact_submissions,
+  public.admin_audit_log
+FROM PUBLIC, anon, authenticated;
+--> statement-breakpoint
+
+REVOKE ALL ON TABLE
+  public.profiles,
+  public.learner_profiles,
+  public.tutor_profiles,
+  public.tutor_skills,
+  public.tutor_certificates,
+  public.tutor_availability,
+  public.tutor_unavailable_dates,
+  public.tutor_favorites,
+  public.demo_bookings,
+  public.regular_sessions,
+  public.messages,
+  public.user_reports,
+  public.contact_settings,
+  public.contact_submissions,
+  public.admin_audit_log
+FROM service_role;
+--> statement-breakpoint
+
+
+-- ============================================================
+-- 5. Grant only the profile columns required by admin bootstrap
+--
+-- Bootstrap operations:
+-- SELECT: id, email, role
+-- UPDATE: role, account_status, account_status_reason
+-- ============================================================
+
+GRANT SELECT ("id", "email", "role")
+ON TABLE public.profiles
+TO service_role;
+--> statement-breakpoint
+
+GRANT UPDATE (
+  "role",
+  "account_status",
+  "account_status_reason"
+)
+ON TABLE public.profiles
+TO service_role;
+--> statement-breakpoint
+
+
+-- ============================================================
+-- 6. Recreate the restricted public tutor profile view
+--
+-- Exposes only explicitly selected public profile fields.
+-- Existing view ownership is preserved by CREATE OR REPLACE.
+-- ============================================================
+
+CREATE OR REPLACE VIEW public.public_tutor_profiles
+WITH (
+  security_invoker = false,
+  security_barrier = true
+) AS
+SELECT
+  tp."userId",
+  tp.headline,
+  tp.bio,
+  tp.city,
+  tp."yearsExperience",
+  tp."hourlyFee",
+  tp."demoFee",
+  tp.timezone,
+  tp."profilePublished"
+FROM public.tutor_profiles AS tp
+JOIN public.profiles AS p
+  ON p.id = tp."userId"
+WHERE tp."profilePublished" = TRUE
+  AND p.role = 'tutor'
+  AND p.account_status = 'active';
+--> statement-breakpoint
+
+REVOKE ALL ON public.public_tutor_profiles
+FROM PUBLIC, anon, authenticated;
+--> statement-breakpoint
+
+GRANT SELECT ON public.public_tutor_profiles
+TO anon, authenticated;
+--> statement-breakpoint
+
+
+-- ============================================================
+-- 7. Restrict default privileges for future application objects
+--
+-- These restrictions apply to future objects created by the
+-- postgres role in the public schema.
+--
+-- Supabase-managed supabase_admin defaults are intentionally
+-- left unchanged.
+-- ============================================================
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+REVOKE ALL ON TABLES FROM service_role;
+--> statement-breakpoint
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+REVOKE ALL ON SEQUENCES FROM service_role;
+--> statement-breakpoint
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+REVOKE EXECUTE ON FUNCTIONS FROM service_role;
+
+
+========================================
+FILE: 0006_certificate_size_limit.sql
+========================================
+
+-- ============================================================
+-- VidyaMitra Certificate Size Limit
+-- Migration 0006
+-- ============================================================
+
+-- Reduce tutor certificate database limit from 5 MB to 4 MB.
+
+ALTER TABLE public.tutor_certificates
+  DROP CONSTRAINT IF EXISTS tutor_certificates_size_check;
+--> statement-breakpoint
+
+ALTER TABLE public.tutor_certificates
+  ADD CONSTRAINT tutor_certificates_size_check
+  CHECK ("sizeBytes" > 0 AND "sizeBytes" <= 4194304);
+--> statement-breakpoint
+
+-- Ensure the certificates bucket exists.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM storage.buckets
+    WHERE id = 'certificates'
+  ) THEN
+    RAISE EXCEPTION 'The certificates Storage bucket does not exist.';
+  END IF;
+END
+$$;
+--> statement-breakpoint
+
+-- Reduce only the certificates bucket limit.
+-- Report evidence remains at 5 MB.
+
+UPDATE storage.buckets
+SET file_size_limit = 4194304
+WHERE id = 'certificates';
+
+
+========================================
+FILE: 0007_revoke_service_role_view.sql
+========================================
+
+-- ============================================================
+-- VidyaMitra Least-Privilege Correction
+-- Migration 0007
+--
+-- service_role must not have direct access to the public
+-- tutor view. Public profile reads use anon/authenticated.
+-- ============================================================
+
+REVOKE ALL PRIVILEGES
+ON TABLE public.public_tutor_profiles
+FROM service_role;
+
+
+========================================
+FILE: 0008_tutor_verification.sql
+========================================
+ALTER TABLE "tutor_profiles" ADD COLUMN "verification_status" text DEFAULT 'pending' NOT NULL;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD COLUMN "verification_reason" text;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD COLUMN "verification_reviewed_by" uuid;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD COLUMN "verification_reviewed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD CONSTRAINT "tutor_profiles_verification_reviewed_by_profiles_id_fk" FOREIGN KEY ("verification_reviewed_by") REFERENCES "public"."profiles"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD CONSTRAINT "tutor_profiles_verification_status_check" CHECK ("tutor_profiles"."verification_status" IN ('pending', 'approved', 'rejected', 'corrections_requested'));--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD CONSTRAINT "tutor_profiles_verification_decision_check" CHECK ((
+      ("tutor_profiles"."verification_status" = 'pending'
+        AND "tutor_profiles"."verification_reason" IS NULL
+        AND "tutor_profiles"."verification_reviewed_by" IS NULL
+        AND "tutor_profiles"."verification_reviewed_at" IS NULL)
+      OR ("tutor_profiles"."verification_status" = 'approved'
+        AND "tutor_profiles"."verification_reason" IS NULL
+        AND "tutor_profiles"."verification_reviewed_by" IS NOT NULL
+        AND "tutor_profiles"."verification_reviewed_at" IS NOT NULL)
+      OR ("tutor_profiles"."verification_status" IN ('rejected', 'corrections_requested')
+        AND "tutor_profiles"."verification_reason" IS NOT NULL
+        AND btrim("tutor_profiles"."verification_reason") <> ''
+        AND "tutor_profiles"."verification_reviewed_by" IS NOT NULL
+        AND "tutor_profiles"."verification_reviewed_at" IS NOT NULL)
+    ));
+--> statement-breakpoint
+
+UPDATE public.tutor_profiles
+SET "profilePublished" = FALSE,
+    "updatedAt" = NOW()
+WHERE verification_status <> 'approved'
+  AND "profilePublished" = TRUE;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.protect_tutor_verification_changes()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  actor_id uuid;
+  actor_role text;
+  actor_status text;
+  actor_email text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.verification_status IS DISTINCT FROM 'pending'
+       OR NEW.verification_reason IS NOT NULL
+       OR NEW.verification_reviewed_by IS NOT NULL
+       OR NEW.verification_reviewed_at IS NOT NULL
+    THEN
+      RAISE EXCEPTION 'New tutor applications must start pending';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF OLD.verification_status IS NOT DISTINCT FROM NEW.verification_status
+     AND OLD.verification_reason IS NOT DISTINCT FROM NEW.verification_reason
+     AND OLD.verification_reviewed_by IS NOT DISTINCT FROM NEW.verification_reviewed_by
+     AND OLD.verification_reviewed_at IS NOT DISTINCT FROM NEW.verification_reviewed_at
+  THEN
+    RETURN NEW;
+  END IF;
+
+  actor_id := NULLIF(
+    current_setting('vidyamitra.authorized_admin_id', true),
+    ''
+  )::uuid;
+
+  IF actor_id IS NOT NULL THEN
+    SELECT p.role, p.account_status, lower(u.email)
+    INTO actor_role, actor_status, actor_email
+    FROM public.profiles AS p
+    JOIN auth.users AS u ON u.id = p.id
+    WHERE p.id = actor_id;
+
+    IF actor_role = 'admin'
+       AND actor_status = 'active'
+       AND actor_email = 'vidyamitra071@gmail.com'
+    THEN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM public.profiles AS tutor
+        WHERE tutor.id = NEW."userId"
+          AND tutor.role = 'tutor'
+      ) THEN
+        RAISE EXCEPTION 'Verification decisions require a tutor profile';
+      END IF;
+
+      IF NEW.verification_reviewed_by IS DISTINCT FROM actor_id
+         OR NEW.verification_reviewed_at IS NULL
+         OR NEW.verification_status = 'pending'
+      THEN
+        RAISE EXCEPTION 'A valid Admin decision is required';
+      END IF;
+      RETURN NEW;
+    END IF;
+  END IF;
+
+  actor_id := NULLIF(
+    current_setting('vidyamitra.actor_id', true),
+    ''
+  )::uuid;
+
+  IF actor_id = NEW."userId"
+     AND OLD.verification_status IN ('rejected', 'corrections_requested')
+     AND NEW.verification_status = 'pending'
+     AND NEW.verification_reason IS NULL
+     AND NEW.verification_reviewed_by IS NULL
+     AND NEW.verification_reviewed_at IS NULL
+     AND EXISTS (
+       SELECT 1
+       FROM public.profiles AS p
+       WHERE p.id = actor_id
+         AND p.role = 'tutor'
+         AND p.account_status = 'active'
+     )
+  THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'Only the designated Admin or the tutor resubmission flow may change verification status';
+END;
+$$;
+--> statement-breakpoint
+
+REVOKE ALL ON FUNCTION public.protect_tutor_verification_changes() FROM PUBLIC;
+--> statement-breakpoint
+
+DROP TRIGGER IF EXISTS protect_tutor_verification_changes
+ON public.tutor_profiles;
+--> statement-breakpoint
+
+CREATE TRIGGER protect_tutor_verification_changes
+BEFORE INSERT OR UPDATE OF
+  verification_status,
+  verification_reason,
+  verification_reviewed_by,
+  verification_reviewed_at
+ON public.tutor_profiles
+FOR EACH ROW
+EXECUTE FUNCTION public.protect_tutor_verification_changes();
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.prevent_unverified_tutor_publication()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  authorized_actor_id uuid;
+BEGIN
+  IF NEW."profilePublished" IS DISTINCT FROM TRUE THEN
+    RETURN NEW;
+  END IF;
+
+  IF auth.uid() IS NOT NULL THEN
+    authorized_actor_id := auth.uid();
+  ELSE
+    authorized_actor_id := NULLIF(
+      current_setting('vidyamitra.actor_id', true),
+      ''
+    )::uuid;
+  END IF;
+
+  IF authorized_actor_id IS NULL
+     OR authorized_actor_id IS DISTINCT FROM NEW."userId"
+  THEN
+    RAISE EXCEPTION 'Authorized tutor ownership is required';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.profiles AS p
+    WHERE p.id = NEW."userId"
+      AND p.role = 'tutor'
+      AND p.account_status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Only active tutors may publish profiles';
+  END IF;
+
+  IF NEW.verification_status IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'Tutor verification approval is required before publication';
+  END IF;
+
+  IF NEW.headline IS NULL
+     OR length(btrim(NEW.headline)) < 8
+     OR NEW.bio IS NULL
+     OR length(btrim(NEW.bio)) < 40
+     OR NEW.city IS NULL
+     OR length(btrim(NEW.city)) < 2
+     OR NEW."hourlyFee" IS NULL
+     OR NEW."demoFee" IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM public.tutor_skills AS s
+       WHERE s."tutorId" = NEW."userId"
+         AND length(btrim(s.name)) >= 2
+     )
+  THEN
+    RAISE EXCEPTION 'Complete tutor profile information is required before publication';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.tutor_skills AS s
+    WHERE s."tutorId" = NEW."userId"
+      AND s.category = 'academic'
+  ) AND NOT EXISTS (
+    SELECT 1
+    FROM public.tutor_certificates AS c
+    WHERE c."tutorId" = NEW."userId"
+      AND c.status = 'approved'
+  ) THEN
+    RAISE EXCEPTION 'An approved certificate is required for an academic tutor profile';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+
+CREATE OR REPLACE VIEW public.public_tutor_profiles
+WITH (
+  security_invoker = false,
+  security_barrier = true
+) AS
+SELECT
+  tp."userId",
+  tp.headline,
+  tp.bio,
+  tp.city,
+  tp."yearsExperience",
+  tp."hourlyFee",
+  tp."demoFee",
+  tp.timezone,
+  tp."profilePublished"
+FROM public.tutor_profiles AS tp
+JOIN public.profiles AS p
+  ON p.id = tp."userId"
+WHERE tp."profilePublished" = TRUE
+  AND tp.verification_status = 'approved'
+  AND p.role = 'tutor'
+  AND p.account_status = 'active'
+  AND length(btrim(COALESCE(tp.headline, ''))) >= 8
+  AND length(btrim(COALESCE(tp.bio, ''))) >= 40
+  AND length(btrim(COALESCE(tp.city, ''))) >= 2
+  AND tp."hourlyFee" IS NOT NULL
+  AND tp."demoFee" IS NOT NULL
+  AND EXISTS (
+    SELECT 1
+    FROM public.tutor_skills AS s
+    WHERE s."tutorId" = tp."userId"
+      AND length(btrim(s.name)) >= 2
+  );
+
+
+========================================
+FILE: 0009_tutor_profile_details.sql
+========================================
+ALTER TABLE "tutor_profiles" ADD COLUMN "qualifications" text;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD COLUMN "profile_photo_path" text;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD COLUMN "profile_photo_content_type" text;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD CONSTRAINT "tutor_profiles_qualifications_length_check" CHECK ("tutor_profiles"."qualifications" IS NULL OR char_length("tutor_profiles"."qualifications") <= 2000);--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD CONSTRAINT "tutor_profiles_profile_photo_check" CHECK ((
+      ("tutor_profiles"."profile_photo_path" IS NULL AND "tutor_profiles"."profile_photo_content_type" IS NULL)
+      OR (
+        "tutor_profiles"."profile_photo_path" IS NOT NULL
+        AND "tutor_profiles"."profile_photo_content_type" IN ('image/jpeg', 'image/png', 'image/webp')
+        AND "tutor_profiles"."profile_photo_path" LIKE "tutor_profiles"."userId"::text || '/%'
+      )
+    ));--> statement-breakpoint
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'tutor-photos',
+  'tutor-photos',
+  FALSE,
+  4194304,
+  ARRAY['image/jpeg', 'image/png', 'image/webp']
+)
+ON CONFLICT (id) DO UPDATE
+SET public = FALSE,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+--> statement-breakpoint
+
+DROP POLICY IF EXISTS tutor_photos_owner_read ON storage.objects;
+--> statement-breakpoint
+CREATE POLICY tutor_photos_owner_read ON storage.objects
+FOR SELECT USING (
+  bucket_id = 'tutor-photos'
+  AND public.is_tutor()
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+--> statement-breakpoint
+
+DROP POLICY IF EXISTS tutor_photos_admin_read ON storage.objects;
+--> statement-breakpoint
+CREATE POLICY tutor_photos_admin_read ON storage.objects
+FOR SELECT USING (
+  bucket_id = 'tutor-photos'
+  AND public.is_designated_admin()
+);
+--> statement-breakpoint
+
+CREATE OR REPLACE VIEW public.public_tutor_profiles
+WITH (
+  security_invoker = false,
+  security_barrier = true
+) AS
+SELECT
+  tp."userId",
+  tp.headline,
+  tp.bio,
+  tp.city,
+  tp."yearsExperience",
+  tp."hourlyFee",
+  tp."demoFee",
+  tp.timezone,
+  tp."profilePublished"
+FROM public.tutor_profiles AS tp
+JOIN public.profiles AS p
+  ON p.id = tp."userId"
+WHERE tp."profilePublished" = TRUE
+  AND tp.verification_status = 'approved'
+  AND p.role = 'tutor'
+  AND p.account_status = 'active'
+  AND length(btrim(COALESCE(tp.headline, ''))) >= 8
+  AND length(btrim(COALESCE(tp.bio, ''))) >= 40
+  AND length(btrim(COALESCE(tp.city, ''))) >= 2
+  AND tp."hourlyFee" IS NOT NULL
+  AND tp."demoFee" IS NOT NULL
+  AND EXISTS (
+    SELECT 1
+    FROM public.tutor_skills AS s
+    WHERE s."tutorId" = tp."userId"
+      AND length(btrim(s.name)) >= 2
+  )
+  AND (
+    NOT EXISTS (
+      SELECT 1
+      FROM public.tutor_skills AS academic_skill
+      WHERE academic_skill."tutorId" = tp."userId"
+        AND academic_skill.category = 'academic'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM public.tutor_certificates AS approved_certificate
+      WHERE approved_certificate."tutorId" = tp."userId"
+        AND approved_certificate.status = 'approved'
+    )
+  );
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION public.protect_tutor_verification_changes()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  actor_id uuid;
+  actor_role text;
+  actor_status text;
+  actor_email text;
+  verification_change text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.verification_status IS DISTINCT FROM 'pending'
+       OR NEW.verification_reason IS NOT NULL
+       OR NEW.verification_reviewed_by IS NOT NULL
+       OR NEW.verification_reviewed_at IS NOT NULL
+    THEN
+      RAISE EXCEPTION 'New tutor applications must start pending';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF OLD.verification_status IS NOT DISTINCT FROM NEW.verification_status
+     AND OLD.verification_reason IS NOT DISTINCT FROM NEW.verification_reason
+     AND OLD.verification_reviewed_by IS NOT DISTINCT FROM NEW.verification_reviewed_by
+     AND OLD.verification_reviewed_at IS NOT DISTINCT FROM NEW.verification_reviewed_at
+  THEN
+    RETURN NEW;
+  END IF;
+
+  actor_id := NULLIF(
+    current_setting('vidyamitra.authorized_admin_id', true),
+    ''
+  )::uuid;
+
+  IF actor_id IS NOT NULL THEN
+    SELECT p.role, p.account_status, lower(u.email)
+    INTO actor_role, actor_status, actor_email
+    FROM public.profiles AS p
+    JOIN auth.users AS u ON u.id = p.id
+    WHERE p.id = actor_id;
+
+    IF actor_role = 'admin'
+       AND actor_status = 'active'
+       AND actor_email = 'vidyamitra071@gmail.com'
+    THEN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM public.profiles AS tutor
+        WHERE tutor.id = NEW."userId"
+          AND tutor.role = 'tutor'
+      ) THEN
+        RAISE EXCEPTION 'Verification decisions require a tutor profile';
+      END IF;
+
+      IF NEW.verification_reviewed_by IS DISTINCT FROM actor_id
+         OR NEW.verification_reviewed_at IS NULL
+         OR NEW.verification_status = 'pending'
+      THEN
+        RAISE EXCEPTION 'A valid Admin decision is required';
+      END IF;
+      RETURN NEW;
+    END IF;
+  END IF;
+
+  actor_id := NULLIF(
+    current_setting('vidyamitra.actor_id', true),
+    ''
+  )::uuid;
+  verification_change := NULLIF(
+    current_setting('vidyamitra.verification_change', true),
+    ''
+  );
+
+  IF actor_id = NEW."userId"
+     AND (
+       OLD.verification_status IN ('rejected', 'corrections_requested')
+       OR (
+         OLD.verification_status = 'approved'
+         AND verification_change = 'material_profile_change'
+       )
+     )
+     AND NEW.verification_status = 'pending'
+     AND NEW.verification_reason IS NULL
+     AND NEW.verification_reviewed_by IS NULL
+     AND NEW.verification_reviewed_at IS NULL
+     AND EXISTS (
+       SELECT 1
+       FROM public.profiles AS p
+       WHERE p.id = actor_id
+         AND p.role = 'tutor'
+         AND p.account_status = 'active'
+     )
+  THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'Only the designated Admin or an eligible tutor resubmission may change verification status';
+END;
+$$;
+
+
+========================================
+FILE: 0010_tutor_contact_details.sql
+========================================
+ALTER TABLE "tutor_profiles" ADD COLUMN "contact_phone" text;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD COLUMN "contact_whatsapp" text;--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD CONSTRAINT "tutor_profiles_contact_phone_check" CHECK ("tutor_profiles"."contact_phone" IS NULL OR "tutor_profiles"."contact_phone" ~ '^[+][1-9][0-9]{7,14}$');--> statement-breakpoint
+ALTER TABLE "tutor_profiles" ADD CONSTRAINT "tutor_profiles_contact_whatsapp_check" CHECK ("tutor_profiles"."contact_whatsapp" IS NULL OR "tutor_profiles"."contact_whatsapp" ~ '^[+][1-9][0-9]{7,14}$');
+
+
+========================================
+FILE: 0011_tutor_demo_first_policy.sql
+========================================
+CREATE OR REPLACE FUNCTION public.prevent_unverified_tutor_publication()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  authorized_actor_id uuid;
+BEGIN
+  IF NEW."profilePublished" IS DISTINCT FROM TRUE THEN
+    RETURN NEW;
+  END IF;
+
+  IF auth.uid() IS NOT NULL THEN
+    authorized_actor_id := auth.uid();
+  ELSE
+    authorized_actor_id := NULLIF(
+      current_setting('vidyamitra.actor_id', true),
+      ''
+    )::uuid;
+  END IF;
+
+  IF authorized_actor_id IS NULL
+     OR authorized_actor_id IS DISTINCT FROM NEW."userId"
+  THEN
+    RAISE EXCEPTION 'Authorized tutor ownership is required';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.profiles AS p
+    WHERE p.id = NEW."userId"
+      AND p.role = 'tutor'
+      AND p.account_status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Only active tutors may publish profiles';
+  END IF;
+
+  IF NEW.verification_status IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'Tutor verification approval is required before publication';
+  END IF;
+
+  IF NEW.headline IS NULL
+     OR length(btrim(NEW.headline)) < 8
+     OR NEW.bio IS NULL
+     OR length(btrim(NEW.bio)) < 40
+     OR NEW.city IS NULL
+     OR length(btrim(NEW.city)) < 2
+     OR NEW."hourlyFee" IS NULL
+     OR NEW."demoFee" IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM public.tutor_skills AS s
+       WHERE s."tutorId" = NEW."userId"
+         AND length(btrim(s.name)) >= 2
+     )
+  THEN
+    RAISE EXCEPTION 'Complete tutor profile information is required before publication';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+
+CREATE OR REPLACE VIEW public.public_tutor_profiles
+WITH (
+  security_invoker = false,
+  security_barrier = true
+) AS
+SELECT
+  tp."userId",
+  tp.headline,
+  tp.bio,
+  tp.city,
+  tp."yearsExperience",
+  tp."hourlyFee",
+  tp."demoFee",
+  tp.timezone,
+  tp."profilePublished"
+FROM public.tutor_profiles AS tp
+JOIN public.profiles AS p
+  ON p.id = tp."userId"
+WHERE tp."profilePublished" = TRUE
+  AND tp.verification_status = 'approved'
+  AND p.role = 'tutor'
+  AND p.account_status = 'active'
+  AND length(btrim(COALESCE(tp.headline, ''))) >= 8
+  AND length(btrim(COALESCE(tp.bio, ''))) >= 40
+  AND length(btrim(COALESCE(tp.city, ''))) >= 2
+  AND tp."hourlyFee" IS NOT NULL
+  AND tp."demoFee" IS NOT NULL
+  AND EXISTS (
+    SELECT 1
+    FROM public.tutor_skills AS s
+    WHERE s."tutorId" = tp."userId"
+      AND length(btrim(s.name)) >= 2
+  );
+
+
+========== MIGRATION JOURNAL ==========
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795499859012,
+      "tag": "0000_initial_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795499860000,
+      "tag": "0001_supabase_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795499861000,
+      "tag": "0002_workflow_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795499862000,
+      "tag": "0003_rls_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795499863000,
+      "tag": "0004_private_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795512000000,
+      "tag": "0005_security_remediation",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795512001000,
+      "tag": "0006_certificate_size_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795512002000,
+      "tag": "0007_revoke_service_role_view",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795702091655,
+      "tag": "0008_tutor_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795704538037,
+      "tag": "0009_tutor_profile_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795777464933,
+      "tag": "0010_tutor_contact_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795777785711,
+      "tag": "0011_tutor_demo_first_policy",
+      "breakpoints": true
+    }
+  ]
+}

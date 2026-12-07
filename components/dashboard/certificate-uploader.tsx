@@ -34,6 +34,7 @@ export function CertificateUploader({
   const inputRef = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
+  const [noticeError, setNoticeError] = useState(false)
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -43,16 +44,19 @@ export function CertificateUploader({
 
     if (!file) {
       setNotice('Choose a certificate file first.')
+      setNoticeError(true)
       return
     }
 
     if (!allowedTypes.has(file.type)) {
       setNotice('Only PDF, JPG and PNG files are allowed.')
+      setNoticeError(true)
       return
     }
 
     if (file.size < 1 || file.size > maxFileSize) {
       setNotice('The certificate file must be no larger than 4 MB.')
+      setNoticeError(true)
       return
     }
 
@@ -61,6 +65,7 @@ export function CertificateUploader({
 
     setPending(true)
     setNotice('')
+    setNoticeError(false)
 
     try {
       const response = await fetch('/api/tutor/certificates', {
@@ -85,6 +90,7 @@ export function CertificateUploader({
           ? error.message
           : 'Could not upload the certificate.',
       )
+      setNoticeError(true)
     } finally {
       setPending(false)
     }
@@ -131,7 +137,7 @@ export function CertificateUploader({
       </form>
 
       {notice && (
-        <p role="status" className="form-feedback">
+        <p role={noticeError ? 'alert' : 'status'} className={noticeError ? 'form-error' : 'form-feedback'}>
           {notice}
         </p>
       )}

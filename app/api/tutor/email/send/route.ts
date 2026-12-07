@@ -4,6 +4,7 @@ import { requestHasRole } from '@/lib/api-auth'
 import { createTutorEmailOtp, hashTutorEmail } from '@/lib/auth/tutor-email-otp'
 import { db } from '@/lib/db'
 import { tutorEmailVerifications, tutorProfiles } from '@/lib/db/schema'
+import { getEmailProviderConfiguration, sendEmail } from '@/lib/email/transport'
 
 const resendCooldownMs = 60_000
 const otpLifetimeMs = 5 * 60_000
@@ -12,9 +13,8 @@ export async function POST(request: Request) {
   const tutor = await requestHasRole(request, 'tutor')
   if (!tutor) return NextResponse.json({ error: 'Sign in with a tutor account to continue.' }, { status: 401 })
 
-  const apiKey = process.env.RESEND_API_KEY
-  const from = process.env.RESEND_FROM_EMAIL
-  if (!apiKey || !from || !process.env.CONTACT_HASH_SECRET) {
+  const emailConfiguration = getEmailProviderConfiguration()
+  if (!emailConfiguration.ok || !process.env.CONTACT_HASH_SECRET) {
     console.error('[tutor-email] Verification is not configured')
     return NextResponse.json({ error: 'Email verification is temporarily unavailable.' }, { status: 503 })
   }
@@ -53,25 +53,13 @@ export async function POST(request: Request) {
     if (reservation.kind === 'verified') return NextResponse.json({ ok: true, verified: true })
     if (reservation.kind === 'cooldown') return NextResponse.json({ error: 'Please wait before requesting another code.', retryAfterSeconds: reservation.retryAfterSeconds }, { status: 429 })
 
-    let providerStatus: number | undefined
-    try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from,
-          to: [tutor.authEmail],
-          subject: 'Verify your VidyaMitra tutor email',
-          text: `Your tutor verification code is ${otp}. It expires in 5 minutes. If you did not request this code, you can ignore this email.`,
-          html: `<p>Your tutor verification code is <strong>${otp}</strong>.</p><p>It expires in 5 minutes. If you did not request this code, you can ignore this email.</p>`,
-        }),
-        signal: AbortSignal.timeout(10_000),
-      })
-      if (!response.ok) {
-        providerStatus = response.status
-        throw new Error('Resend rejected the tutor verification email.')
-      }
-    } catch (error) {
+    const delivery = await sendEmail(emailConfiguration.config, {
+      to: [tutor.authEmail],
+      subject: 'Verify your VidyaMitra tutor email',
+      text: `Your tutor verification code is ${otp}. It expires in 5 minutes. If you did not request this code, you can ignore this email.`,
+      html: `<p>Your tutor verification code is <strong>${otp}</strong>.</p><p>It expires in 5 minutes. If you did not request this code, you can ignore this email.</p>`,
+    })
+    if (!delivery.ok) {
       await db.update(tutorEmailVerifications).set({ otpHash: null })
         .where(and(eq(tutorEmailVerifications.userId, tutor.id), eq(tutorEmailVerifications.sentAt, reservation.sentAt)))
       const retryAfterSeconds = Math.max(
@@ -79,12 +67,16 @@ export async function POST(request: Request) {
         Math.ceil((resendCooldownMs - (Date.now() - reservation.sentAt.getTime())) / 1000),
       )
       console.error('[tutor-email] OTP delivery failed', {
-        error: error instanceof Error ? error.name : 'UnknownError',
-        providerStatus,
+        provider: delivery.provider,
+        failure: delivery.reason,
+        providerStatus: delivery.providerStatus,
       })
       return NextResponse.json({
-        error: 'We could not send the verification code. Please try again later.',
+        error: delivery.provider === 'resend' && delivery.providerStatus === 403
+          ? 'The email provider rejected this send (403). Ask the administrator to check sender setup and email-sending permissions.'
+          : 'We could not send the verification code. Please try again later.',
         retryAfterSeconds,
+        otpInvalidated: true,
       }, { status: 503 })
     }
 

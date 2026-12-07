@@ -1,8 +1,10 @@
-const welcomeEmailRequestTimeoutMs = 8_000
+// The API route allows Resend up to 10 seconds; leave room for that request
+// and its response to complete before treating delivery as timed out.
+const welcomeEmailRequestTimeoutMs = 12_000
 
 export async function requestWelcomeEmailBestEffort(
   fetcher: typeof fetch = fetch,
-  logger: Pick<Console, 'error'> = console,
+  logger: Pick<Console, 'warn'> = console,
   timeoutMs = welcomeEmailRequestTimeoutMs,
 ) {
   const controller = new AbortController()
@@ -28,10 +30,10 @@ export async function requestWelcomeEmailBestEffort(
       timeout,
     ])
     if (!response.ok) {
-      logger.error('[auth] Welcome email request failed', { status: response.status })
+      logger.warn('[auth] Welcome email request failed', { status: response.status })
     }
   } catch (error) {
-    logger.error('[auth] Welcome email request failed', {
+    logger.warn('[auth] Welcome email request failed', {
       error: error instanceof Error ? error.name : 'UnknownError',
     })
   } finally {

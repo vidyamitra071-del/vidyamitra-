@@ -4,16 +4,17 @@ import { ArrowRight, BookOpen, CalendarDays, Heart, MessageCircle, Search } from
 import { Badge } from '@/components/ui/badge'
 import { PortalLayout } from '@/components/dashboard/portal-layout'
 import { BookingManager } from '@/components/dashboard/booking-manager'
+import { LearnerProfileEditor } from '@/components/dashboard/learner-profile-editor'
 import { SessionManager } from '@/components/dashboard/session-manager'
 import { requireRole } from '@/lib/auth-server'
 import { db } from '@/lib/db'
-import { demoBookings, messages, profiles, tutorFavorites, tutorProfiles } from '@/lib/db/schema'
+import { demoBookings, learnerProfiles, messages, profiles, tutorFavorites, tutorProfiles } from '@/lib/db/schema'
 
 export const dynamic = 'force-dynamic'
 
 export default async function LearnerDashboard() {
   const learner = await requireRole('learner')
-  const [bookings, continuedBookings, favorites, unreadRows] = await Promise.all([
+  const [bookings, continuedBookings, favorites, unreadRows, learnerProfileRows] = await Promise.all([
     db.select({ id: demoBookings.id, otherName: profiles.name, status: demoBookings.status, scheduledAt: demoBookings.scheduledAt, demoFee: demoBookings.demoFee })
       .from(demoBookings).innerJoin(profiles, eq(profiles.id, demoBookings.tutorId)).where(eq(demoBookings.learnerId, learner.id)).orderBy(desc(demoBookings.createdAt)).limit(8),
     db.select({ id: demoBookings.id, otherName: profiles.name }).from(demoBookings)
@@ -24,8 +25,20 @@ export default async function LearnerDashboard() {
       .innerJoin(tutorProfiles, eq(tutorProfiles.userId, tutorFavorites.tutorId)).innerJoin(profiles, eq(profiles.id, tutorProfiles.userId))
       .where(eq(tutorFavorites.learnerId, learner.id)).orderBy(desc(tutorFavorites.createdAt)).limit(6),
     db.select({ total: count() }).from(messages).where(and(eq(messages.recipientId, learner.id), isNull(messages.readAt))),
+    db.select({
+      city: learnerProfiles.city,
+      learningGoals: learnerProfiles.learningGoals,
+      interests: learnerProfiles.interests,
+      preferredMode: learnerProfiles.preferredMode,
+    }).from(learnerProfiles).where(eq(learnerProfiles.userId, learner.id)).limit(1),
   ])
   const unread = unreadRows[0]?.total ?? 0
+  const learnerProfile = learnerProfileRows[0] ?? {
+    city: null,
+    learningGoals: null,
+    interests: [],
+    preferredMode: 'online',
+  }
 
   return <PortalLayout role="learner" name={learner.name.split(' ')[0]}>
     <div className="portal-page-heading"><div><p className="section-kicker">Your learning space</p><h1>Keep your curiosity moving.</h1><p>Small steps count. Here&apos;s where your learning journey stands.</p></div><Link href="/tutors" className="portal-primary-link"><Search aria-hidden="true" /> Find a tutor</Link></div>
@@ -37,6 +50,14 @@ export default async function LearnerDashboard() {
       </div>
       <Link href="/sign-up?role=tutor" className="portal-primary-link"><BookOpen aria-hidden="true" /> Create tutor account</Link>
     </section>
+    <LearnerProfileEditor profile={{
+      city: learnerProfile.city ?? '',
+      learningGoals: learnerProfile.learningGoals ?? '',
+      interests: learnerProfile.interests,
+      preferredMode: learnerProfile.preferredMode === 'offline' || learnerProfile.preferredMode === 'both'
+        ? learnerProfile.preferredMode
+        : 'online',
+    }} />
     <section aria-label="Your learning at a glance" className="dashboard-stats">
       <article className="dashboard-stat"><span className="stat-icon stat-lavender"><CalendarDays aria-hidden="true" /></span><div><span>Demo sessions</span><strong>{bookings.length}</strong></div></article>
       <article className="dashboard-stat"><span className="stat-icon stat-peach"><Heart aria-hidden="true" /></span><div><span>Saved tutors</span><strong>{favorites.length}</strong></div></article>

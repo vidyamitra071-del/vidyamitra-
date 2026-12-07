@@ -24,5 +24,6 @@ export default async function MessagesPage({ params }: MessagePageProps) {
     db.select({ id: messages.id, senderId: messages.senderId, body: messages.body, createdAt: messages.createdAt }).from(messages)
       .where(eq(messages.bookingId, booking.id)).orderBy(asc(messages.createdAt)).limit(200),
   ])
-  return <><SiteHeader /><main className="messages-page"><MessageThread bookingId={booking.id} currentUserId={currentUser.id} otherName={otherUser[0]?.name ?? 'your tutor'} initialMessages={initialMessages} /></main><SiteFooter /></>
+  const dashboardHref = currentUser.role === 'tutor' ? '/tutor#bookings' : '/learner#bookings'
+  return <><SiteHeader /><main className="messages-page"><MessageThread bookingId={booking.id} currentUserId={currentUser.id} otherName={otherUser[0]?.name ?? 'your tutor'} initialMessages={initialMessages} dashboardHref={dashboardHref} /></main><SiteFooter /></>
 }

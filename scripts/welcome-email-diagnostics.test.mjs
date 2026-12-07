@@ -6,7 +6,7 @@ import { getWelcomeEmailDiagnostic } from '../lib/auth/welcome-email-diagnostics
 const phases = [
   'ledger-insert',
   'ledger-retry-update',
-  'resend-api-request',
+  'email-send',
   'final-ledger-update',
 ]
 
@@ -49,5 +49,18 @@ test('welcome-email route tracks every phase and logs diagnostics in outer and p
   for (const phase of phases) assert.ok(source.includes(`'${phase}'`))
   assert.ok(source.includes("console.error('[welcome-email] Request failed'"))
   assert.ok(source.includes('...getWelcomeEmailDiagnostic(error, phase)'))
-  assert.ok(source.includes('...getWelcomeEmailDiagnostic(error, phase),\n        providerStatus'))
+  assert.ok(source.includes('provider: emailConfiguration.config.provider'))
+  assert.ok(source.includes('failure: providerFailure'))
+  assert.ok(source.includes('providerStatus'))
+  assert.ok(source.includes("phase = 'email-send'"))
+  assert.ok(source.includes('idempotencyKey: `vidyamitra-welcome-${user.id}`'))
+  assert.ok(source.includes('sendEmail(emailConfiguration.config'))
+  assert.doesNotMatch(source, /api\.resend\.com\/emails/)
+})
+
+test('the shared server transport keeps Resend idempotency support', async () => {
+  const source = await readFile(new URL('../lib/email/transport.ts', import.meta.url), 'utf8')
+  assert.match(source, /import 'server-only'/)
+  assert.match(source, /headers\['Idempotency-Key'\] = message\.idempotencyKey/)
+  assert.match(source, /api\.resend\.com\/emails/)
 })

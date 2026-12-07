@@ -1,7 +1,7 @@
 export type WelcomeEmailPhase =
   | 'ledger-insert'
   | 'ledger-retry-update'
-  | 'resend-api-request'
+  | 'email-send'
   | 'final-ledger-update'
 
 function safeName(value: unknown) {

@@ -1,4 +1,4 @@
-import { and, asc, eq, or } from 'drizzle-orm'
+import { and, asc, eq, isNull, or } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getRequestUser } from '@/lib/api-auth'
@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 import { demoBookings, messages } from '@/lib/db/schema'
 
 const messageSchema = z.object({ bookingId: z.string().min(1).max(200), body: z.string().trim().min(1).max(4000) })
+const markReadSchema = z.object({ bookingId: z.uuid() }).strict()
 
 export async function GET(request: Request) {
   const currentUser = await getRequestUser(request)
@@ -48,4 +49,36 @@ export async function POST(request: Request) {
     body: parsed.data.body,
   }).returning({ id: messages.id, senderId: messages.senderId, body: messages.body, createdAt: messages.createdAt })
   return NextResponse.json(message, { status: 201 })
+}
+
+export async function PATCH(request: Request) {
+  const currentUser = await getRequestUser(request)
+  if (!currentUser || !['learner', 'tutor'].includes(currentUser.role)) {
+    return NextResponse.json({ error: 'Sign in to update message status.' }, { status: 401 })
+  }
+
+  const parsed = markReadSchema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ error: 'Choose a valid conversation.' }, { status: 400 })
+
+  const [booking] = await db
+    .select({ id: demoBookings.id, learnerId: demoBookings.learnerId, tutorId: demoBookings.tutorId, status: demoBookings.status })
+    .from(demoBookings)
+    .where(eq(demoBookings.id, parsed.data.bookingId))
+    .limit(1)
+  if (!booking || (booking.learnerId !== currentUser.id && booking.tutorId !== currentUser.id)) {
+    return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 })
+  }
+  if (!['confirmed', 'completed', 'continued', 'not_continued'].includes(booking.status)) {
+    return NextResponse.json({ error: 'Messaging opens after a demo is confirmed.' }, { status: 409 })
+  }
+
+  await db.update(messages)
+    .set({ readAt: new Date() })
+    .where(and(
+      eq(messages.bookingId, booking.id),
+      eq(messages.recipientId, currentUser.id),
+      isNull(messages.readAt),
+    ))
+
+  return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } })
 }
